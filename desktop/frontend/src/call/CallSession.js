@@ -28,9 +28,15 @@ export class CallSession {
 
     const pc = new RTCPeerConnection();
     this.pc = pc;
-    const [track] = mic.getAudioTracks();
-    this.micSender = pc.addTrack(track, mic);
-    this.#watchTrack(track);
+    const track = mic?.getAudioTracks?.()[0] ?? null;
+    if (track) {
+      this.micSender = pc.addTrack(track, mic);
+      this.#watchTrack(track);
+    } else {
+      const transceiver = pc.addTransceiver('audio', { direction: 'recvonly' });
+      this.micSender = transceiver.sender;
+    }
+
 
     pc.onicecandidate = ({ candidate }) => {
       if (!candidate || this.closed) return;
@@ -92,28 +98,35 @@ export class CallSession {
     track.onended = () => this.retryMic();
   }
 
-  async retryMic() {
-    if (this.closed || this.recovering || !this.micSender) return;
-    this.recovering = true;
-    try {
-      const next = await openMicrophone();
-      if (this.closed) {
-        stopStream(next);
-        return;
+    async retryMic() {
+      if (this.closed || this.recovering || !this.micSender || !this.pc) return;
+      this.recovering = true;
+      try {
+        const next = await openMicrophone();
+        if (this.closed) {
+          stopStream(next);
+          return;
+        }
+        const [track] = next.getAudioTracks();
+        track.enabled = !this.muted;
+        await this.micSender.replaceTrack(track);
+
+        const transceiver = this.pc.getTransceivers().find((t) => t.sender === this.micSender);
+        if (transceiver && transceiver.direction === 'recvonly') {
+          transceiver.direction = 'sendrecv';
+        }
+
+        stopStream(this.mic);
+        this.mic = next;
+        this.#watchTrack(track);
+        this.handlers.onMicRecovered?.();
+      } catch (e) {
+        this.handlers.onMicLost?.(e);
+      } finally {
+        this.recovering = false;
       }
-      const [track] = next.getAudioTracks();
-      track.enabled = !this.muted;
-      await this.micSender.replaceTrack(track);
-      stopStream(this.mic);
-      this.mic = next;
-      this.#watchTrack(track);
-      this.handlers.onMicRecovered?.();
-    } catch (e) {
-      this.handlers.onMicLost?.(e);
-    } finally {
-      this.recovering = false;
     }
-  }
+
 
   handleSignal(msg) {
     this.queue = this.queue

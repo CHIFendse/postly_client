@@ -17,7 +17,11 @@ import {
 const RING_TIMEOUT_MS = 45_000;
 const CONNECT_TIMEOUT_MS = 20_000;
 
-const NATIVE_AUDIO = { native: true, getTracks: () => [] };
+const NATIVE_AUDIO = { native: true, noMic: false, getTracks: () => [], getAudioTracks: () => [] };
+const NATIVE_NO_AUDIO = { native: true, noMic: true, getTracks: () => [], getAudioTracks: () => [] };
+const NO_AUDIO = { none: true, noMic: true, getTracks: () => [], getAudioTracks: () => [] };
+
+
 
 const nativeSupported = NativeSupported().catch(() => false);
 
@@ -80,23 +84,26 @@ export function CallProvider({ myId, children }) {
   const acquireMic = useCallback(async () => {
     const native = await nativeSupported;
     if (!native && !isCallingSupported()) {
-      setDialog({
-        kind: 'error',
-        text: 'Звонки недоступны: системный WebView не поддерживает микрофон или WebRTC.',
-        settings: false,
-      });
-      return null;
+      setMicIssue('Микрофон недоступен');
+      setMuted(true);
+      return NO_AUDIO;
     }
-    if (!hasMicConsent() && !(await askConsent())) return null;
+    if (!hasMicConsent() && !(await askConsent())) {
+      setMicIssue('Доступ к микрофону не выдан');
+      setMuted(true);
+      return native ? NATIVE_NO_AUDIO : NO_AUDIO;
+    }
     if (native) return NATIVE_AUDIO;
     try {
       return await openMicrophone();
     } catch (e) {
       console.error('microphone', e);
-      setDialog({ kind: 'error', ...describeMicError(e) });
-      return null;
+      setMicIssue(describeMicError(e).text);
+      setMuted(true);
+      return NO_AUDIO;
     }
   }, [askConsent]);
+
 
   const finish = useCallback((reason = '') => {
     const cur = callRef.current;
@@ -122,7 +129,7 @@ export function CallProvider({ myId, children }) {
   }, [update]);
 
   const startSession = useCallback(async (chatId, mic) => {
-    const Session = mic === NATIVE_AUDIO ? NativeCallSession : CallSession;
+    const Session = mic?.native ? NativeCallSession : CallSession;
     const session = new Session(chatId, {
       onStream: (uid, stream) => setStreams((m) => ({ ...m, [uid]: stream })),
       onStreamEnded: (uid) => setStreams(({ [uid]: _, ...rest }) => rest),
@@ -138,8 +145,14 @@ export function CallProvider({ myId, children }) {
         }
       },
       onFailed: () => finish('Соединение потеряно'),
-      onMicLost: (e) => setMicIssue(describeMicError(e).text),
-      onMicRecovered: () => setMicIssue(''),
+      onMicLost: (e) => {
+        setMicIssue(describeMicError(e).text);
+        setMuted(true);
+      },
+      onMicRecovered: () => {
+        setMicIssue('');
+        setMuted(false);
+      },
     });
     sessionRef.current = session;
 
@@ -148,12 +161,10 @@ export function CallProvider({ myId, children }) {
     } catch (e) {
       console.error('call start', e);
       if (sessionRef.current !== session) return;
-      if (mic === NATIVE_AUDIO && e?.message) {
-        setDialog({ kind: 'error', text: e.message, settings: true });
-      }
       finish('Не удалось начать звонок');
     }
   }, [myId, update, finish]);
+
 
   const startCall = useCallback(async (chatId, name, kind) => {
     const cur = callRef.current;
@@ -211,10 +222,16 @@ export function CallProvider({ myId, children }) {
   }, [finish]);
 
   const toggleMute = useCallback(() => {
+    if (micIssue) {
+      sessionRef.current?.retryMic?.();
+      return;
+    }
     const next = !muted;
     sessionRef.current?.setMuted(next);
     setMuted(next);
-  }, [muted]);
+  }, [muted, micIssue]);
+
+
 
   useEffect(() => Events.On('server_message', ({ data: msg }) => {
     if (!msg?.type?.startsWith('CALL_')) return;

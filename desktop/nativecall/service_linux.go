@@ -49,7 +49,7 @@ func (s *Service) Supported() bool {
 	return true
 }
 
-func (s *Service) Start(chatID string) error {
+func (s *Service) Start(chatID string, withMic bool) error {
 	s.mu.Lock()
 	old := s.sess
 	s.sess = nil
@@ -58,7 +58,7 @@ func (s *Service) Start(chatID string) error {
 		old.close()
 	}
 
-	sess, err := newSession(chatID, s.ws)
+	sess, err := newSession(chatID, s.ws, withMic)
 	if err != nil {
 		log.Printf("call native start: %v", err)
 		return err
@@ -111,6 +111,7 @@ type session struct {
 	chatID string
 	ws     Sender
 
+	hasMic bool
 	pc    *webrtc.PeerConnection
 	track *webrtc.TrackLocalStaticSample
 	enc   *opus.Encoder
@@ -130,7 +131,7 @@ type session struct {
 	closeOnce sync.Once
 }
 
-func newSession(chatID string, ws Sender) (*session, error) {
+func newSession(chatID string, ws Sender, withMic bool) (*session, error) {
 	enc, err := opus.NewEncoder(sampleRate, 1, opus.AppVoIP)
 	if err != nil {
 		return nil, fmt.Errorf("opus encoder: %w", err)
@@ -147,49 +148,78 @@ func newSession(chatID string, ws Sender) (*session, error) {
 		streams: map[string]*stream{},
 		stop:    make(chan struct{}),
 	}
-	if err := s.openAudio(); err != nil {
-		return nil, err
-	}
-	if err := s.openPeer(); err != nil {
-		s.closeAudio()
-		return nil, err
-	}
-	go s.encodeLoop()
+	if err := s.openAudio(withMic); err != nil {
+        return nil, err
+    }
+    if err := s.openPeer(); err != nil {
+        s.closeAudio()
+        return nil, err
+    }
+    if s.hasMic {
+        go s.encodeLoop()
+    }
 
 	log.Printf("call native chat=%s join", chatID)
 	s.send(map[string]string{"type": "CALL_JOIN"})
 	return s, nil
 }
 
-func (s *session) openAudio() error {
+func (s *session) openAudio(withMic bool) error {
 	ctx, err := malgo.InitContext(nil, malgo.ContextConfig{}, nil)
 	if err != nil {
 		return fmt.Errorf("не удалось открыть звуковую систему: %w", err)
 	}
-	cfg := malgo.DefaultDeviceConfig(malgo.Duplex)
-	cfg.SampleRate = sampleRate
-	cfg.PeriodSizeInFrames = frameSize / 2
-	cfg.Capture.Format = malgo.FormatS16
-	cfg.Capture.Channels = 1
-	cfg.Playback.Format = malgo.FormatS16
-	cfg.Playback.Channels = 1
 
-	dev, err := malgo.InitDevice(ctx.Context, cfg, malgo.DeviceCallbacks{Data: s.onAudio})
-	if err != nil {
-		ctx.Uninit()
-		ctx.Free()
-		return errors.New("Микрофон или динамики не найдены. Подключите устройство и попробуйте снова.")
+	makeConfig := func(devType malgo.DeviceType) malgo.DeviceConfig {
+		cfg := malgo.DefaultDeviceConfig(devType)
+		cfg.SampleRate = sampleRate
+		cfg.PeriodSizeInFrames = frameSize / 2
+		if devType == malgo.Duplex || devType == malgo.Capture {
+			cfg.Capture.Format = malgo.FormatS16
+			cfg.Capture.Channels = 1
+		}
+		if devType == malgo.Duplex || devType == malgo.Playback {
+			cfg.Playback.Format = malgo.FormatS16
+			cfg.Playback.Channels = 1
+		}
+		return cfg
 	}
-	if err := dev.Start(); err != nil {
-		dev.Uninit()
-		ctx.Uninit()
-		ctx.Free()
-		return errors.New("Микрофон занят другим приложением или недоступен.")
+
+	var dev *malgo.Device
+	if withMic {
+		if d, err := malgo.InitDevice(ctx.Context, makeConfig(malgo.Duplex), malgo.DeviceCallbacks{Data: s.onAudio}); err == nil {
+			if err := d.Start(); err == nil {
+				dev = d
+				s.hasMic = true
+			} else {
+				d.Uninit()
+			}
+		}
 	}
+
+	// Если микрофон не разрешён или недоступен — открываем только воспроизведение (динамики)
+	if dev == nil {
+		d, err := malgo.InitDevice(ctx.Context, makeConfig(malgo.Playback), malgo.DeviceCallbacks{Data: s.onAudio})
+		if err != nil {
+			ctx.Uninit()
+			ctx.Free()
+			return errors.New("Динамики не найдены. Подключите устройство воспроизведения и попробуйте снова.")
+		}
+		if err := d.Start(); err != nil {
+			d.Uninit()
+			ctx.Uninit()
+			ctx.Free()
+			return errors.New("Звуковое устройство занято другим приложением или недоступно.")
+		}
+		dev = d
+		s.hasMic = false
+	}
+
 	s.audioCtx = ctx
 	s.device = dev
 	return nil
 }
+
 
 func (s *session) closeAudio() {
 	if s.device != nil {
@@ -202,7 +232,6 @@ func (s *session) closeAudio() {
 		s.audioCtx = nil
 	}
 }
-
 func (s *session) openPeer() error {
 	me := &webrtc.MediaEngine{}
 	if err := me.RegisterDefaultCodecs(); err != nil {
@@ -216,27 +245,38 @@ func (s *session) openPeer() error {
 	if err != nil {
 		return err
 	}
-	track, err := webrtc.NewTrackLocalStaticSample(
-		webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeOpus, ClockRate: sampleRate, Channels: 2},
-		"mic", "native-mic",
-	)
-	if err != nil {
-		pc.Close()
-		return err
-	}
-	sender, err := pc.AddTrack(track)
-	if err != nil {
-		pc.Close()
-		return err
-	}
-	go func() {
-		buf := make([]byte, 1500)
-		for {
-			if _, _, err := sender.Read(buf); err != nil {
-				return
-			}
+	if s.hasMic {
+		track, err := webrtc.NewTrackLocalStaticSample(
+			webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeOpus, ClockRate: sampleRate, Channels: 2},
+			"mic", "native-mic",
+		)
+		if err != nil {
+			pc.Close()
+			return err
 		}
-	}()
+		sender, err := pc.AddTrack(track)
+		if err != nil {
+			pc.Close()
+			return err
+		}
+		go func() {
+			buf := make([]byte, 1500)
+			for {
+				if _, _, err := sender.Read(buf); err != nil {
+					return
+				}
+			}
+		}()
+		s.track = track
+	} else {
+		if _, err := pc.AddTransceiverFromKind(
+			webrtc.RTPCodecTypeAudio,
+			webrtc.RTPTransceiverInit{Direction: webrtc.RTPTransceiverDirectionRecvonly},
+		); err != nil {
+			pc.Close()
+			return err
+		}
+	}
 
 	pc.OnICECandidate(func(c *webrtc.ICECandidate) {
 		if c == nil {
@@ -254,9 +294,9 @@ func (s *session) openPeer() error {
 	})
 
 	s.pc = pc
-	s.track = track
 	return nil
 }
+
 
 func (s *session) offer(sdp string) error {
 	s.sigMu.Lock()

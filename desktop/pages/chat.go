@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 )
+
 var apiClient = &http.Client{}
 
 // FlexInt64 принимает и число, и строку ("12345", ""): сервер хранит file_size строкой
@@ -31,16 +32,16 @@ func (f *FlexInt64) UnmarshalJSON(b []byte) error {
 }
 
 type MessageInfo struct {
-	Id        string `json:"id"`
-	Text      string `json:"text"`
-	ChatId    string `json:"chat_id"`
-	SenderId  string `json:"sender_id"`
-	CreatedAt int64  `json:"created_at"` // Unix milliseconds
-	Username  string `json:"username"`
-	Type 	  string `json:"type"`
-	FileName  string `json:"file_name"`
+	Id        string    `json:"id"`
+	Text      string    `json:"text"`
+	ChatId    string    `json:"chat_id"`
+	SenderId  string    `json:"sender_id"`
+	CreatedAt int64     `json:"created_at"` // Unix milliseconds
+	Username  string    `json:"username"`
+	Type      string    `json:"type"`
+	FileName  string    `json:"file_name"`
 	FileSize  FlexInt64 `json:"file_size"`
-	FileUrl   string `json:"file_url"`
+	FileUrl   string    `json:"file_url"`
 }
 
 type Chat struct {
@@ -161,14 +162,15 @@ func (c *Chat) DeleteMessage(messageId, token string) (string, error) {
 }
 
 type MoreMessagesReq struct {
-	ChatId string `json:"chat_id"`
-	LastMessageId string `json:"last_message_id"`
-	LastMessageCreatedAt int64 `json:"last_message_created_at"`
+	ChatId               string `json:"chat_id"`
+	LastMessageId        string `json:"last_message_id"`
+	LastMessageCreatedAt int64  `json:"last_message_created_at"`
 }
+
 func (c *Chat) GetMoreMessages(ctx context.Context, chatId, token, lastMessageId string, lastMessageCreatedAt int64) ([]MessageInfo, error) {
 	jsonData, err := json.Marshal(MoreMessagesReq{
-		ChatId: chatId, 
-		LastMessageId: lastMessageId, 
+		ChatId:               chatId,
+		LastMessageId:        lastMessageId,
 		LastMessageCreatedAt: lastMessageCreatedAt,
 	})
 
@@ -190,7 +192,8 @@ func (c *Chat) GetMoreMessages(ctx context.Context, chatId, token, lastMessageId
 
 	if resp.StatusCode != http.StatusOK {
 		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return nil, fmt.Errorf("сервер вернул статус %d: %s", resp.StatusCode, string(errBody))	}
+		return nil, fmt.Errorf("сервер вернул статус %d: %s", resp.StatusCode, string(errBody))
+	}
 
 	var messages []MessageInfo
 	if err := json.NewDecoder(resp.Body).Decode(&messages); err != nil {

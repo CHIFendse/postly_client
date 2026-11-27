@@ -11,14 +11,21 @@ export class NativeCallSession {
     this.queue = Promise.resolve();
   }
 
-  async start() {
+  async start(mic) {
+    const withMic = !mic?.noMic;
     this.unsubscribe = Events.On('native_call', ({ data }) => {
       if (!data || data.chat_id !== this.chatId || this.closed) return;
       if (data.type === 'state' && data.value === 'failed') this.handlers.onFailed?.();
     });
-    this.log('native start');
-    await Start(this.chatId);
-    if (this.closed) Stop().catch(() => {});
+    this.log(`native start (withMic=${withMic})`);
+    const hasMic = await Start(this.chatId, withMic);
+    if (this.closed) {
+      Stop().catch(() => {});
+      return;
+    }
+    if (withMic && hasMic === false) {
+      this.handlers.onMicLost?.(new Error('Микрофон не найден или занят'));
+    }
   }
 
   log(line) {

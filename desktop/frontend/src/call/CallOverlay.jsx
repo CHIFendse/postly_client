@@ -159,11 +159,12 @@ function CallView() {
           {call.state === 'active' && (
             <button
               type="button"
-              className={`co-btn co-btn-small ${muted ? 'co-btn-muted' : 'co-btn-neutral'}`}
+              disabled={Boolean(micIssue)}
+              className={`co-btn co-btn-small ${(muted || micIssue) ? 'co-btn-muted' : 'co-btn-neutral'}`}
               onClick={toggleMute}
-              title={muted ? 'Включить микрофон' : 'Выключить микрофон'}
+              title={micIssue ? 'Микрофон недоступен' : (muted ? 'Включить микрофон' : 'Выключить микрофон')}
             >
-              <MicIcon off={muted} />
+              <MicIcon off={muted || Boolean(micIssue)} />
             </button>
           )}
           <button type="button" className="co-btn co-btn-small co-btn-decline" onClick={hangup} title="Завершить">

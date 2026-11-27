@@ -3,10 +3,10 @@ package components
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"time"
-	"io"
 )
 
 type CurrentVersion struct{}

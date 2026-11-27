@@ -32,7 +32,7 @@ export const describeMicError = (e) => {
     case 'NotAllowedError':
     case 'SecurityError':
       return {
-        text: 'Доступ к микрофону запрещён в настройках системы. Разрешите его и попробуйте снова.',
+        text: 'Доступ к микрофону запрещён в настройках системы. Вас не слышно.',
         settings: true,
       };
     case 'NotFoundError':
