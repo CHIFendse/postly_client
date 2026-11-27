@@ -1,6 +1,7 @@
 package com.example.postlyforyakovlev.ui.chat;
 
 import android.app.Application;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
@@ -13,6 +14,7 @@ import com.example.postlyforyakovlev.data.repository.MessageRepository;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class MessageViewModel extends AndroidViewModel {
     private final MessageRepository repository;
@@ -55,17 +57,16 @@ public class MessageViewModel extends AndroidViewModel {
     }
 
     private void ViewModelReset() {
-        chatId = null; // чтобы можно было повторить
+        chatId = null;
     }
 
-    // Вызывается, когда пользователь долистал до самых старых загруженных сообщений
     public void loadMore() {
         List<MessageItem> current = messages.getValue();
         if (chatId == null || loadingMore || allLoaded
                 || current == null || current.isEmpty()) return;
 
         loadingMore = true;
-        MessageItem oldest = current.get(current.size() - 1); // список newest-first
+        MessageItem oldest = current.get(current.size() - 1);
         repository.getMoreMessages(chatId, oldest.getId(), oldest.getCreatedAt(),
                 new ApiCallback<List<MessageItem>>() {
                     @Override
@@ -86,5 +87,24 @@ public class MessageViewModel extends AndroidViewModel {
                         loadingMore = false;
                     }
                 });
+    }
+
+    public void onNewMessage(MessageItem m){
+        Log.d("WS", "onNewMessage: chat=" + m.getChatId() + " мой=" + chatId
+                + " список=" + (messages.getValue() == null ? "null" : messages.getValue().size()));
+        if (!Objects.equals(chatId, m.getChatId())) return;
+
+        List<MessageItem> current = messages.getValue();
+        if (current==null) return;
+
+        for (MessageItem existing : current){
+            if (Objects.equals(existing.getId(), m.getId())) return;
+        }
+
+        List<MessageItem> updated = new ArrayList<>(current.size() + 1);
+        updated.add(m);
+        updated.addAll(current);
+        messages.setValue(updated);
+        Log.d("WS", "добавлено, теперь " + updated.size());
     }
 }

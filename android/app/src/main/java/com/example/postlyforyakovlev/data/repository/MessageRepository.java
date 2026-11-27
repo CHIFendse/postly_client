@@ -43,7 +43,6 @@ public class MessageRepository {
         execute(new Request.Builder().url(url).get().build(), callback);
     }
 
-    // Старые сообщения: курсор = самое старое из уже загруженных
     public void getMoreMessages(String chatId, String lastMessageId, long lastCreatedAt,
                                 ApiCallback<List<MessageItem>> callback) {
         JsonObject json = new JsonObject();

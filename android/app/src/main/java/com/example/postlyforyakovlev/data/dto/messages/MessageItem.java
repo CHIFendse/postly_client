@@ -30,4 +30,20 @@ public class MessageItem {
     public boolean isFile() {
         return messageType != null && !"text".equals(messageType);
     }
+
+    @Override
+    public String toString() {
+        return "MessageItem{" +
+                "id='" + id + '\'' +
+                ", chatId='" + chatId + '\'' +
+                ", senderId='" + senderId + '\'' +
+                ", username='" + username + '\'' +
+                ", text='" + text + '\'' +
+                ", messageType='" + messageType + '\'' +
+                ", createdAt=" + createdAt +
+                ", fileUrl='" + fileUrl + '\'' +
+                ", fileName='" + fileName + '\'' +
+                ", fileSize='" + fileSize + '\'' +
+                '}';
+    }
 }

@@ -1,6 +1,7 @@
 package com.example.postlyforyakovlev.ui.chat;
 
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.postlyforyakovlev.R;
 import com.example.postlyforyakovlev.data.local.SessionManager;
+import com.example.postlyforyakovlev.data.network.ChatSocket;
 
 public class ChatFragment extends Fragment {
     private static final String ARG_CHAT_ID = "chat_id";
@@ -40,7 +42,10 @@ public class ChatFragment extends Fragment {
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+
         super.onViewCreated(view, savedInstanceState);
+
+        ChatSocket.get().connect(requireContext());
 
         String chatId = requireArguments().getString(ARG_CHAT_ID);
         String chatName = requireArguments().getString(ARG_CHAT_NAME);
@@ -58,6 +63,15 @@ public class ChatFragment extends Fragment {
         recycler.setLayoutManager(lm);
         recycler.setAdapter(adapter);
 
+        adapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+            @Override
+            public void onItemRangeInserted(int positionStart, int itemCount) {
+                if (positionStart == 0 && lm.findFirstVisibleItemPosition() <= 1) {
+                    recycler.scrollToPosition(0);
+                }
+            }
+        });
+
         MessageViewModel vm = new ViewModelProvider(this).get(MessageViewModel.class);
 
         recycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -70,15 +84,32 @@ public class ChatFragment extends Fragment {
             }
         });
 
+        ChatSocket.get().getNewMessage().observe(getViewLifecycleOwner(), vm::onNewMessage);
+
+        vm.getMessages().observe(getViewLifecycleOwner(), list -> {
+            int first = lm.findFirstVisibleItemPosition();
+            boolean atBottom = first <= 1;
+            Log.d("SCROLL", "first=" + first + " atBottom=" + atBottom
+                    + " size=" + (list == null ? 0 : list.size()));
+            adapter.submitList(list, () -> {
+                Log.d("SCROLL", "список применён, прокручиваю=" + atBottom);
+
+                if (atBottom) recycler.post(() -> recycler.smoothScrollToPosition(0));
+            });
+            empty.setVisibility(list == null || list.isEmpty() ? View.VISIBLE : View.GONE);
+        });
+
         vm.getMessages().observe(getViewLifecycleOwner(), list -> {
             adapter.submitList(list);
             empty.setVisibility(list == null || list.isEmpty() ? View.VISIBLE : View.GONE);
         });
+
         vm.getLoading().observe(getViewLifecycleOwner(), isLoading ->
                 progress.setVisibility(Boolean.TRUE.equals(isLoading) ? View.VISIBLE : View.GONE));
         vm.getError().observe(getViewLifecycleOwner(), msg -> {
             if (msg != null) Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
         });
+
 
         vm.load(chatId);
     }
