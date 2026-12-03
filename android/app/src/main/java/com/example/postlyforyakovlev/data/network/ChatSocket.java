@@ -11,7 +11,6 @@ import androidx.lifecycle.MutableLiveData;
 import com.example.postlyforyakovlev.config.ApiConfig;
 import com.example.postlyforyakovlev.data.dto.messages.MessageItem;
 import com.example.postlyforyakovlev.data.local.SessionManager;
-import com.example.postlyforyakovlev.data.repository.MessageRepository;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -43,7 +42,10 @@ public final class ChatSocket {
 
     public void connect(Context context){
         Log.d("WS", "connect вызван, webSocket=" + webSocket);
-        if (webSocket != null) return;
+        if (webSocket != null) {
+            Log.d("WS", "выход: уже подключены");
+            return;
+        }
 
         String token = new SessionManager(context).getToken();
         Log.d("WS", "токен: " + (token == null ? "NULL" : "есть, длина " + token.length()));
@@ -59,7 +61,7 @@ public final class ChatSocket {
                 .url(ApiConfig.WS_URL + "?token=" + token)
                 .build();
 
-        client.newWebSocket(request, new WebSocketListener() {
+        webSocket = client.newWebSocket(request, new WebSocketListener() {
             @Override
             public void onOpen(@NonNull WebSocket webSocket, @NonNull Response response) {
                 Log.d("WS", "вебсокет открыт");
@@ -91,12 +93,13 @@ public final class ChatSocket {
             @Override
             public void onClosing(@NonNull WebSocket webSocket, int code, @NonNull String reason) {
                 Log.d("WS", "Вебсокет закрыт " + code + " " + reason);
+                ChatSocket.this.webSocket = null;
             }
 
             @Override
-            public void onFailure(@NonNull WebSocket webSocket, @NonNull Throwable t, @Nullable Response response) {
-                Log.d("WS", "ошибка сети: " + t + ", код ответа " + (response == null ? "нет" : response.code()));
-                webSocket = null;
+            public void onFailure(@NonNull WebSocket ws, @NonNull Throwable t, @Nullable Response response) {
+                Log.d("WS", "ошибка сети: " + t + ", код " + (response == null ? "нет" : response.code()));
+                ChatSocket.this.webSocket = null;
             }
         });
     }
@@ -108,10 +111,27 @@ public final class ChatSocket {
         }
     }
 
+    public boolean sendMessage(Context context, String chatId, String text, String username){
+        Log.d("COCK", "websocket: " + webSocket==null ? "null" : "not null");
+        if (webSocket==null) {
+            connect(context);
+            return false;
+        }
+        Log.e("COCK", "websocket не null");
+
+        JsonObject obj =new JsonObject();
+        obj.addProperty("type", "text");
+        obj.addProperty("chat_id", chatId);
+        obj.addProperty("text", text);
+        obj.addProperty("username", username);
+
+        return webSocket.send(obj.toString());
+    }
+
     private static long parseIsoToMillis(String iso){
         try {
             SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
-            f.setTimeZone(TimeZone.getTimeZone("UNC"));
+            f.setTimeZone(TimeZone.getTimeZone("UTC"));
             Date d = f.parse(iso);
             return d == null ? System.currentTimeMillis() : d.getTime();
         } catch (ParseException e){
