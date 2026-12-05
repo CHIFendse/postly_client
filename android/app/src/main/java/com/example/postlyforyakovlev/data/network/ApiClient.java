@@ -8,6 +8,7 @@ import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
+import okhttp3.Response;
 
 public final class ApiClient {
     private static OkHttpClient client;
@@ -33,7 +34,22 @@ public final class ApiClient {
                                 .header("Authorization", "Bearer " + token)
                                 .build();
                         return chain.proceed(withAuth);
-                    }).build();
+                    })
+                    .addInterceptor(chain -> {
+                        Request req = chain.request();
+                        Response response = chain.proceed(req);
+
+                        String path = req.url().encodedPath();
+                        boolean authCall = path.equals("/login") || path.equals("/register") || path.equals("/verify");
+
+                        if (response.code() == 401 && !authCall && session.hasToken()){
+                            session.clearSession();
+                            AuthEvents.notifyLoggerOut();
+                        }
+                        return response;
+                    })
+                    .build();
+
         }
         return client;
     }

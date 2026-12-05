@@ -51,8 +51,6 @@ public class ChatFragment extends Fragment {
 
         super.onViewCreated(view, savedInstanceState);
 
-        chatSocket.connect(requireContext());
-
         String chatId = requireArguments().getString(ARG_CHAT_ID);
         String chatName = requireArguments().getString(ARG_CHAT_NAME);
 
@@ -111,6 +109,7 @@ public class ChatFragment extends Fragment {
         });
 
         chatSocket.getNewMessage().observe(getViewLifecycleOwner(), vm::onNewMessage);
+        chatSocket.getReconnected().observe(getViewLifecycleOwner(), vm::onReconnected);
 
 
 

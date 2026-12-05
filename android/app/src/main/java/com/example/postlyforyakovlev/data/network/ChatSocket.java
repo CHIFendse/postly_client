@@ -1,6 +1,8 @@
 package com.example.postlyforyakovlev.data.network;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -30,6 +32,13 @@ import okhttp3.WebSocketListener;
 
 public final class ChatSocket {
 
+
+    private final MutableLiveData<Long> reconnected = new MutableLiveData<>();
+    private boolean wasConnected = false;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Context appContext;
+    private boolean closedByUser = false;
+    private int attempt = 0;
     private final MutableLiveData<MessageItem> newMessages = new MutableLiveData<>();
     private final Gson json = new Gson();
     private static  ChatSocket instance;
@@ -41,9 +50,9 @@ public final class ChatSocket {
     }
 
     public void connect(Context context){
-        Log.d("WS", "connect вызван, webSocket=" + webSocket);
+        appContext = context.getApplicationContext();
+        closedByUser = false;
         if (webSocket != null) {
-            Log.d("WS", "выход: уже подключены");
             return;
         }
 
@@ -64,7 +73,12 @@ public final class ChatSocket {
         webSocket = client.newWebSocket(request, new WebSocketListener() {
             @Override
             public void onOpen(@NonNull WebSocket webSocket, @NonNull Response response) {
+                attempt=0;
                 Log.d("WS", "вебсокет открыт");
+                if (wasConnected) {
+                    reconnected.postValue(System.currentTimeMillis());
+                }
+                wasConnected=true;
             }
 
             @Override
@@ -91,33 +105,38 @@ public final class ChatSocket {
             }
 
             @Override
-            public void onClosing(@NonNull WebSocket webSocket, int code, @NonNull String reason) {
+            public void onClosing(@NonNull WebSocket ws, int code, @NonNull String reason) {
                 Log.d("WS", "Вебсокет закрыт " + code + " " + reason);
-                ChatSocket.this.webSocket = null;
+                ws.close(1000, null);
             }
 
             @Override
             public void onFailure(@NonNull WebSocket ws, @NonNull Throwable t, @Nullable Response response) {
+                if (ws!=ChatSocket.this.webSocket) return;
                 Log.d("WS", "ошибка сети: " + t + ", код " + (response == null ? "нет" : response.code()));
+                if (response!=null && response.code()==401){
+                    Log.d("WS","Токен не действителен переподключение остановлено");
+                    ChatSocket.this.webSocket=null;
+                    return;
+                }
                 ChatSocket.this.webSocket = null;
+                scheduleReconnect();
+            }
+
+            @Override
+            public void onClosed(@NonNull WebSocket ws, int code, @NonNull String reason){
+                if (ws!=ChatSocket.this.webSocket) return;
+                Log.d("WS", "ошибка сети: " + reason + ", код " + code);
+                ChatSocket.this.webSocket = null;
+                scheduleReconnect();
             }
         });
     }
 
-    public void disconnect(){
-        if (webSocket!=null){
-            webSocket.close(1000, "bye");
-            webSocket=null;
-        }
-    }
-
     public boolean sendMessage(Context context, String chatId, String text, String username){
-        Log.d("COCK", "websocket: " + webSocket==null ? "null" : "not null");
         if (webSocket==null) {
-            connect(context);
             return false;
         }
-        Log.e("COCK", "websocket не null");
 
         JsonObject obj =new JsonObject();
         obj.addProperty("type", "text");
@@ -139,7 +158,30 @@ public final class ChatSocket {
         }
     }
 
+    private void scheduleReconnect() {
+        if (closedByUser || appContext == null) return;
+
+        long delay = Math.min(30_000L, 1000L << Math.min(attempt, 5));
+        attempt++;
+        Log.d("WS", "переподключение через " + delay + " мс (попытка " + attempt + ")");
+        handler.postDelayed(() -> connect(appContext), delay);
+    }
+
+    public void disconnect(){
+        closedByUser = true;
+        handler.removeCallbacksAndMessages(null);
+        if (webSocket!=null){
+            webSocket.close(1000, "bye");
+            webSocket=null;
+        }
+        wasConnected=false;
+    }
+
     public LiveData<MessageItem> getNewMessage(){
         return newMessages;
+    }
+
+    public LiveData<Long> getReconnected(){
+        return reconnected;
     }
 }

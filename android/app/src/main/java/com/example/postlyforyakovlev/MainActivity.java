@@ -13,8 +13,11 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.example.postlyforyakovlev.data.network.AuthEvents;
+import com.example.postlyforyakovlev.data.network.ChatSocket;
 import com.example.postlyforyakovlev.data.repository.AuthRepository;
 import com.example.postlyforyakovlev.ui.auth.LoginFragment;
+import com.example.postlyforyakovlev.ui.auth.RegistrationFragment;
 import com.example.postlyforyakovlev.ui.chatlist.ChatListFragment;
 import com.example.postlyforyakovlev.ui.friends.FriendsFragment;
 import com.example.postlyforyakovlev.ui.groups.GroupsFragment;
@@ -24,6 +27,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 public class MainActivity extends AppCompatActivity {
     private BottomNavigationView bottomNav;
+    private final long createdAt = System.currentTimeMillis();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,6 +54,14 @@ public class MainActivity extends AppCompatActivity {
             openRootFragment(dest == StartupViewModel.Destination.CHAT_LIST
                     ? new ChatListFragment()
                     : new LoginFragment());
+        });
+
+        AuthEvents.loggedOut().observe(this, stamp -> {
+            if (stamp<createdAt) return;
+
+            ChatSocket.get().disconnect();
+            getSupportFragmentManager().popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+            openRootFragment(new LoginFragment());
         });
     }
 
@@ -84,6 +96,12 @@ public class MainActivity extends AppCompatActivity {
                         } else {
                             bottomNav.setVisibility(View.VISIBLE);
                             bottomNav.getMenu().findItem(itemId).setChecked(true);
+                        }
+
+                        if (itemId != 0){
+                            ChatSocket.get().connect(MainActivity.this);
+                        } else if (f instanceof LoginFragment || f instanceof RegistrationFragment){
+                            ChatSocket.get().disconnect();
                         }
                     }
                 }, false);

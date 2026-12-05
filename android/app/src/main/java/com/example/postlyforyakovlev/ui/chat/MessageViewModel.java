@@ -26,6 +26,8 @@ public class MessageViewModel extends AndroidViewModel {
     private boolean loadingMore = false;
     private boolean allLoaded = false;
 
+    private long openedAt = 0;
+
     public MessageViewModel(@NonNull Application application) {
         super(application);
         repository = new MessageRepository(application);
@@ -40,6 +42,7 @@ public class MessageViewModel extends AndroidViewModel {
         this.chatId = chatId;
         allLoaded = false;
         loading.setValue(true);
+        openedAt = System.currentTimeMillis();
         repository.getMessages(chatId, new ApiCallback<List<MessageItem>>() {
             @Override
             public void onSuccess(List<MessageItem> result) {
@@ -106,5 +109,36 @@ public class MessageViewModel extends AndroidViewModel {
         updated.addAll(current);
         messages.setValue(updated);
         Log.d("WS", "добавлено, теперь " + updated.size());
+    }
+
+    public void onReconnected(long stamp){
+        if (chatId == null || stamp< openedAt) return;
+
+        repository.getMessages(chatId, new ApiCallback<List<MessageItem>>() {
+            @Override
+            public void onSuccess(List<MessageItem> fresh) {
+                messages.postValue(merge(messages.getValue(), fresh));
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+
+            }
+        });
+    }
+
+    private List<MessageItem> merge(List<MessageItem> current, List<MessageItem> fresh) {
+        if (current == null || current.isEmpty() || fresh.isEmpty()) return fresh;
+
+        String oldestFreshId = fresh.get(fresh.size() - 1).getId();
+        int idx = -1;
+        for (int i = 0; i < current.size(); i++) {
+            if (Objects.equals(current.get(i).getId(), oldestFreshId)) { idx = i; break; }
+        }
+        if (idx < 0) return fresh;
+
+        List<MessageItem> merged = new ArrayList<>(fresh);
+        merged.addAll(current.subList(idx + 1, current.size()));
+        return merged;
     }
 }
