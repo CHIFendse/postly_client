@@ -17,8 +17,8 @@ type VersionResponse struct {
 }
 
 func (v *CurrentVersion) GetCurrentVersion() (*VersionResponse, error) {
-	// url := "https://api.postly-mes.ru:8081/getVersion"
-	url := "http://localhost:18081/getVersion"
+	url := "https://api.postly-mes.ru:8081/getVersion"
+	// url := "http://localhost:18081/getVersion"
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Get(url)
 	if err != nil {

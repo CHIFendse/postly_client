@@ -11,8 +11,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// const fileAPIBaseURL = "https://api.postly-mes.ru:8081"
-const fileAPIBaseURL = "http://localhost:18081"
+const fileAPIBaseURL = "https://api.postly-mes.ru:8081"
+// const fileAPIBaseURL = "http://localhost:18081"
 
 type FileSaver struct {
 	app *application.App

@@ -15,8 +15,8 @@ type AuthService struct {
 
 func NewAuthService() *AuthService {
 	return &AuthService{
-		// apiBaseURL: "https://api.postly-mes.ru:8081",
-		apiBaseURL: "http://localhost:18081",
+		apiBaseURL: "https://api.postly-mes.ru:8081",
+		// apiBaseURL: "http://localhost:18081",
 	}
 }
 func (s *AuthService) ServiceName() string {

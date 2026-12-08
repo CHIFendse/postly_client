@@ -53,8 +53,8 @@ type Chat struct {
 
 func GetChat() *Chat {
 	return &Chat{
-		// url:      "https://api.postly-mes.ru:8081",
-		url:      "http://localhost:18081",
+		url:      "https://api.postly-mes.ru:8081",
+		// url:      "http://localhost:18081",
 		stopChan: make(chan struct{}),
 	}
 }

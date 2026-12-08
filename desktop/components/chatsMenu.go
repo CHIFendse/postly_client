@@ -68,8 +68,8 @@ type InitData struct {
 }
 
 func NewChats() *ChatsMenu {
-	// url := "https://api.postly-mes.ru:8081/"
-	url := "http://localhost:18081/"
+	url := "https://api.postly-mes.ru:8081/"
+	// url := "http://localhost:18081/"
 	return &ChatsMenu{
 		url: url,
 	}

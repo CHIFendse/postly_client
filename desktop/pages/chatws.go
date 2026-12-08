@@ -78,8 +78,8 @@ func (a *ChatWS) Connect(chatID string) error {
 	tok := a.token
 	a.mu.Unlock()
 
-	// u, err := url.Parse("wss://api.postly-mes.ru:8081/ws")
-	u, err := url.Parse("ws://localhost:18081/ws")
+	u, err := url.Parse("wss://api.postly-mes.ru:8081/ws")
+	// u, err := url.Parse("ws://localhost:18081/ws")
 	if err != nil {
 		return err
 	}
