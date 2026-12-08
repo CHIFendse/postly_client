@@ -1,7 +1,8 @@
 import { _fileBlobCache } from '../../../components/messagesCache';
 import { SaveFile } from '@bindings/client/components/filesaver';
 
-export const API_BASE = 'https://api.postly-mes.ru:8081';
+// export const API_BASE = 'https://api.postly-mes.ru:8081';
+export const API_BASE = 'http://localhost:18081';
 // Выдаёт presigned PUT-ссылку в S3 и ключ объекта.
 // Ключ уходит в WS как file_url — сервер сам меняет его на ссылку для скачивания.
 const UPLOAD_URL_ENDPOINT = `${API_BASE}/getUploadUrl`;

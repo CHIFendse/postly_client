@@ -15,6 +15,7 @@ export class ChatItem {
     "last_message": string;
     "username": string;
     "avatar_url": string;
+    "avatar_placeholder": string;
     "updated_at": number;
 
     /** Creates a new ChatItem instance. */
@@ -36,6 +37,9 @@ export class ChatItem {
         }
         if (!("avatar_url" in $$source)) {
             this["avatar_url"] = "";
+        }
+        if (!("avatar_placeholder" in $$source)) {
+            this["avatar_placeholder"] = "";
         }
         if (!("updated_at" in $$source)) {
             this["updated_at"] = 0;
@@ -60,6 +64,7 @@ export class Groups {
     "last_message": string;
     "username": string;
     "updated_at": number;
+    "avatar_placeholder": string;
 
     /** Creates a new Groups instance. */
     constructor($$source: Partial<Groups> = {}) {
@@ -80,6 +85,9 @@ export class Groups {
         }
         if (!("updated_at" in $$source)) {
             this["updated_at"] = 0;
+        }
+        if (!("avatar_placeholder" in $$source)) {
+            this["avatar_placeholder"] = "";
         }
 
         Object.assign(this, $$source);
@@ -192,6 +200,7 @@ export class Request {
     "sender_id": string;
     "username": string;
     "created_at": number;
+    "avatar_placeholder": string;
 
     /** Creates a new Request instance. */
     constructor($$source: Partial<Request> = {}) {
@@ -206,6 +215,9 @@ export class Request {
         }
         if (!("created_at" in $$source)) {
             this["created_at"] = 0;
+        }
+        if (!("avatar_placeholder" in $$source)) {
+            this["avatar_placeholder"] = "";
         }
 
         Object.assign(this, $$source);
@@ -223,6 +235,7 @@ export class Request {
 export class User {
     "id": string;
     "username": string;
+    "avatar_placeholder": string;
 
     /** Creates a new User instance. */
     constructor($$source: Partial<User> = {}) {
@@ -231,6 +244,9 @@ export class User {
         }
         if (!("username" in $$source)) {
             this["username"] = "";
+        }
+        if (!("avatar_placeholder" in $$source)) {
+            this["avatar_placeholder"] = "";
         }
 
         Object.assign(this, $$source);

@@ -180,7 +180,8 @@ function App() {
 export default function Root() {
     return (
         <ThemeProvider>
-            <div onContextMenu={e => e.preventDefault()}>
+            {/* <div onContextMenu={e => e.preventDefault()}> */}
+            <div>
                 <App />
             </div>
         </ThemeProvider>

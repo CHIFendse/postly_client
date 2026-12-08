@@ -20,6 +20,7 @@ type Request struct {
 	SenderId  string `json:"sender_id"`
 	Username  string `json:"username"`
 	CreatedAt int64  `json:"created_at"`
+	AvatarPlaceholder string `json:"avatar_placeholder"`
 }
 
 type ReqOut struct {
@@ -32,6 +33,7 @@ type ReqOut struct {
 type User struct {
 	Id       string `json:"id"`
 	Username string `json:"username"`
+	AvatarPlaceholder string `json:"avatar_placeholder"`
 }
 
 type Groups struct {
@@ -41,6 +43,7 @@ type Groups struct {
 	LastMsg       string `json:"last_message"`
 	LastMsgSender string `json:"username"`
 	UpdatedAt     int    `json:"updated_at"`
+	AvatarPlaceholder string `json:"avatar_placeholder"`
 }
 
 // ChatItem — элемент списка личных чатов из /init_client
@@ -51,6 +54,7 @@ type ChatItem struct {
 	LastMessage string `json:"last_message"`
 	Username    string `json:"username"`
 	AvatarURL   string `json:"avatar_url"`
+	AvatarPlaceholder string `json:"avatar_placeholder"`
 	UpdatedAt   int64  `json:"updated_at"`
 }
 
@@ -64,7 +68,8 @@ type InitData struct {
 }
 
 func NewChats() *ChatsMenu {
-	url := "https://api.postly-mes.ru:8081/"
+	// url := "https://api.postly-mes.ru:8081/"
+	url := "http://localhost:18081/"
 	return &ChatsMenu{
 		url: url,
 	}

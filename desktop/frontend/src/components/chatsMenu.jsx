@@ -408,7 +408,13 @@ function ChatsMenu({
                                 const name   = req.username || '?';
                                 return (
                                     <div className="chat-item friend-req-item" key={req.id}>
-                                        <Avatar userId={req.sender_id} name={name} color={getAvatarColor(name)} />
+                                        <Avatar 
+                                            userId={req.sender_id} 
+                                            name={name} 
+                                            color={getAvatarColor(name)}
+                                            src={req.avatar_url || req.avatarURL}
+                                            placeholder={req.avatar_placeholder || req.avatarPlaceholder}
+                                        />
                                         <div className="chat-content">
                                             <span className="chat-name-text">{name}</span>
                                             <div className="friend-req-actions">
@@ -447,7 +453,13 @@ function ChatsMenu({
                                 };
                                 return (
                                     <div className="chat-item friend-item" key={friend.id} onClick={openChat}>
-                                        <Avatar userId={friend.id} name={name} color={getAvatarColor(name)} />
+                                        <Avatar 
+                                            userId={friend.id} 
+                                            name={name} 
+                                            color={getAvatarColor(name)}
+                                            src={friend.avatar_url || friend.avatarURL}
+                                            placeholder={friend.avatar_placeholder || friend.avatarPlaceholder}
+                                        />
                                         <div className="chat-content">
                                             <span className="chat-name-text">{name}</span>
                                         </div>
@@ -494,7 +506,13 @@ function ChatsMenu({
                                             onTouchMove={moveLongPress}
                                             onTouchEnd={endLongPress}
                                         >
-                                            <Avatar userId={chat.user_id} name={chat.name} color={getAvatarColor(chat.name)} />
+                                            <Avatar 
+                                                userId={chat.user_id} 
+                                                name={chat.name} 
+                                                color={getAvatarColor(chat.name)}
+                                                src={chat.avatar_url || chat.avatarURL}
+                                                placeholder={chat.avatar_placeholder || chat.avatarPlaceholder}
+                                            />
                                             <div className="chat-content">
                                                 <div className="chat-row">
                                                     <span className="chat-name-text">{chat.name}</span>

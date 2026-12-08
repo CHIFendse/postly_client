@@ -1,15 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { InitClient, GetFriendRequests } from '@bindings/client/components/chatsmenu';
+import { setCachedPlaceholder } from '../utils/avatarApi';
 
 /*
  * Единое хранилище данных первого экрана: чаты, группы, друзья, заявки.
  * Всё приходит одним запросом /init_client при входе, дальше данные меняются
  * локально (по событиям WS и действиям пользователя) или обновляются через reload().
- * Переключение вкладок (чаты / группы / друзья) больше НЕ ходит на сервер.
- *
- * Здесь же живут счётчики непрочитанных сообщений по чатам (unread). Пока сервер
- * не отдаёт свои счётчики, они считаются на клиенте и хранятся в localStorage
- * отдельно для каждого пользователя.
  */
 
 const InitDataContext = createContext(null);
@@ -22,15 +18,52 @@ const EMPTY = {
     sentRequests: [],
 };
 
-const normalizeChat = c => ({
-    id: c.id,
-    name: c.name,
-    last_message: c.last_message ?? '',
-    username: c.username ?? '',
-    user_id: c.user_id ?? '',
-    avatar_url: c.avatar_url ?? '',
-    updated_at: c.updated_at ?? 0,
-});
+const normalizeChat = c => {
+    const placeholder = c.avatar_placeholder ?? c.avatarPlaceholder ?? '';
+    const userId = c.user_id ?? '';
+    if (userId && placeholder) {
+        setCachedPlaceholder(userId, placeholder);
+    }
+    return {
+        id: c.id,
+        name: c.name,
+        last_message: c.last_message ?? '',
+        username: c.username ?? '',
+        user_id: userId,
+        avatar_url: c.avatar_url ?? '',
+        avatar_placeholder: placeholder,
+        updated_at: c.updated_at ?? 0,
+    };
+};
+
+const normalizeFriend = f => {
+    const placeholder = f.avatar_placeholder ?? f.avatarPlaceholder ?? '';
+    const id = f.id ?? '';
+    if (id && placeholder) {
+        setCachedPlaceholder(id, placeholder);
+    }
+    return {
+        id,
+        username: f.username ?? '',
+        avatar_url: f.avatar_url ?? '',
+        avatar_placeholder: placeholder,
+    };
+};
+
+const normalizeReq = r => {
+    const placeholder = r.avatar_placeholder ?? r.avatarPlaceholder ?? '';
+    const senderId = r.sender_id ?? '';
+    if (senderId && placeholder) {
+        setCachedPlaceholder(senderId, placeholder);
+    }
+    return {
+        id: r.id,
+        sender_id: senderId,
+        username: r.username ?? '',
+        avatar_placeholder: placeholder,
+        created_at: r.created_at ?? 0,
+    };
+};
 
 const asArray = v => (Array.isArray(v) ? v : []);
 
@@ -62,10 +95,6 @@ export function InitDataProvider({ token, children }) {
 
     useEffect(() => { tokenRef.current = token; }, [token]);
 
-    // Один запрос в полёте; если во время него пришла новая просьба обновиться
-    // (например, событие WS), после завершения делаем ещё один, чтобы не потерять изменения.
-    // Промис резолвится свежими данными (или null при ошибке), чтобы вызывающий код
-    // мог сразу ими пользоваться, не дожидаясь перерисовки.
     const reload = useCallback(() => {
         const t = tokenRef.current;
         if (!t) return Promise.resolve(null);
@@ -78,12 +107,12 @@ export function InitDataProvider({ token, children }) {
             let next = null;
             try {
                 const res = await InitClient(t);
-                if (tokenRef.current !== t) return null; // за время запроса сменился пользователь
+                if (tokenRef.current !== t) return null;
                 next = {
                     chats: asArray(res?.chats).map(normalizeChat),
                     groups: asArray(res?.groups).map(normalizeChat),
-                    friends: asArray(res?.friends),
-                    friendRequests: asArray(res?.friend_requests),
+                    friends: asArray(res?.friends).map(normalizeFriend),
+                    friendRequests: asArray(res?.friend_requests).map(normalizeReq),
                     sentRequests: asArray(res?.sent_requests),
                 };
                 setData(next);
@@ -106,13 +135,11 @@ export function InitDataProvider({ token, children }) {
         return inFlight.current;
     }, []);
 
-    // Лёгкое обновление только входящих заявок (WS FRIEND_REQUEST и запасной опрос).
-    // Возвращает свежий список (или null при ошибке).
     const refreshFriendRequests = useCallback(async () => {
         const t = tokenRef.current;
         if (!t) return null;
         try {
-            const arr = asArray(await GetFriendRequests(t));
+            const arr = asArray(await GetFriendRequests(t)).map(normalizeReq);
             if (tokenRef.current !== t) return null;
             setData(prev => ({ ...prev, friendRequests: arr }));
             return arr;
@@ -121,7 +148,6 @@ export function InitDataProvider({ token, children }) {
         }
     }, []);
 
-    // Вход / выход / смена пользователя
     useEffect(() => {
         setData(EMPTY);
         setLoaded(false);
@@ -130,7 +156,6 @@ export function InitDataProvider({ token, children }) {
         if (token) reload();
     }, [token, reload]);
 
-    // Удалённые чаты больше не должны хранить счётчик
     useEffect(() => {
         if (!loaded) return;
         const ids = new Set([...data.chats, ...data.groups].map(c => String(c.id)));
@@ -144,7 +169,6 @@ export function InitDataProvider({ token, children }) {
         });
     }, [loaded, data.chats, data.groups]);
 
-    // Локальные изменения списков: принимают значение или функцию (prev) => next
     const makeSetter = key => updater =>
         setData(prev => ({
             ...prev,
@@ -159,7 +183,6 @@ export function InitDataProvider({ token, children }) {
         setSentRequests: makeSetter('sentRequests'),
     }), []);
 
-    // ── Счётчики непрочитанных ──
     const incrementUnread = useCallback((chatId, n = 1) => {
         const id = String(chatId);
         setUnread(prev => {

@@ -6,7 +6,15 @@ import { useInitData } from '../context/InitDataContext';
 import Avatar from './Avatar';
 import AvatarGallery from './AvatarGallery';
 import ImageViewer from '../pages/chat/components/ImageViewer';
-import { AVATAR_CHANGED_EVENT, getAvatarUrl, getAvatars, loadAvatarObjectUrl } from '../utils/avatarApi';
+import { 
+    AVATAR_CHANGED_EVENT, 
+    getAvatarUrl, 
+    getAvatars, 
+    loadAvatarObjectUrl, 
+    getCachedPlaceholder, 
+    setCachedPlaceholder 
+} from '../utils/avatarApi';
+
 function UserProfile({
     chatName,
     chatId,
@@ -19,29 +27,49 @@ function UserProfile({
     const [actionLoading, setActionLoading] = useState(false);
     const [avatarSrc, setAvatarSrc] = useState(null);
     const [avatarVersion, setAvatarVersion] = useState('');
+    const [avatarPlaceholder, setAvatarPlaceholder] = useState(() => getCachedPlaceholder(userId) || '');
     const [avatarHistory, setAvatarHistory] = useState([]);
     const [showAvatar, setShowAvatar] = useState(false);
     const token = localStorage.getItem("jwt_token");
     const { friends, loaded, reload } = useInitData();
     const friendsRef = useRef(friends);
     friendsRef.current = friends;
+
     useEffect(() => {
         let active = true;
         setAvatarSrc(null);
         if (!userId) return undefined;
+
+        const cachedPh = getCachedPlaceholder(userId);
+        if (cachedPh) setAvatarPlaceholder(cachedPh);
+
         loadAvatarObjectUrl(getAvatarUrl(userId, avatarVersion)).then(src => {
             if (active) setAvatarSrc(src);
         }).catch(() => {});
+
         getAvatarsForUser(userId).then(history => {
-            if (active) setAvatarHistory(history);
+            if (active) {
+                setAvatarHistory(history);
+                if (history[0]?.avatar_placeholder) {
+                    setAvatarPlaceholder(history[0].avatar_placeholder);
+                    setCachedPlaceholder(userId, history[0].avatar_placeholder);
+                }
+            }
         }).catch(() => {
             if (active) setAvatarHistory([]);
         });
+
         return () => { active = false; };
     }, [userId, avatarVersion]);
+
     useEffect(() => {
         const refresh = event => {
-            if (event.detail?.userId === userId) setAvatarVersion(event.detail.version);
+            if (event.detail?.userId === userId) {
+                setAvatarVersion(event.detail.version);
+                if (event.detail.placeholder) {
+                    setAvatarPlaceholder(event.detail.placeholder);
+                }
+            }
         };
         window.addEventListener(AVATAR_CHANGED_EVENT, refresh);
         return () => window.removeEventListener(AVATAR_CHANGED_EVENT, refresh);
@@ -55,8 +83,7 @@ function UserProfile({
             downloadUrl: entry.url
         })));
     };
-        // Статус «друг» читаем из общего хранилища (/init_client). Эффект зависит только от
-    // chatName и loaded: оптимистичное обновление ниже не затирается при перезагрузке списков.
+
     useEffect(() => {
         if (!chatName) return;
         if (!loaded) {
@@ -68,18 +95,16 @@ function UserProfile({
     }, [chatName, loaded]);
 
     const handleFriendAction = async () => {
-        if (actionLoading) return; // Защита от спам-кликов
+        if (actionLoading) return;
         setActionLoading(true);
 
         try {
             if (isFriend) {
                 await DeleteFriend(chatName, token);
-                setIsFriend(false); // Оптимистичное обновление интерфейса
+                setIsFriend(false);
                 reload();
             } else {
                 await SendFriendRequest(chatName, token);
-                // Если это запрос в друзья, возможно статус изменится не сразу, 
-                // но для интерактива можно временно переключить или оставить как есть
                 setIsFriend(true); 
                 reload();
             }
@@ -90,21 +115,11 @@ function UserProfile({
         }
     };
 
-    const firstLetter =
-        chatName
-            ? chatName.charAt(0).toUpperCase()
-            : '?';
-
     return (
         <>
         <aside className="user-profile">
-
             <div className="user-profile-header">
-
-                <h2>
-                    Профиль
-                </h2>
-
+                <h2>Профиль</h2>
                 <button
                     className="user-profile-close"
                     type="button"
@@ -112,10 +127,8 @@ function UserProfile({
                 >
                     ×
                 </button>
-
             </div>
 
-            
             <div className="user-profile-content">
                 <Avatar
                     userId={userId}
@@ -123,17 +136,15 @@ function UserProfile({
                     size={102}
                     className="user-profile-avatar"
                     color={getAvatarColor(chatName)}
+                    placeholder={avatarPlaceholder}
                     onClick={avatarSrc ? () => setShowAvatar(true) : undefined}
                 />
-
 
                 <div className="user-profile-name">
                     {chatName}
                 </div>
 
-
                 <div className="user-profile-divider" />
-
 
                 <button
                     className="user-profile-action"
@@ -141,7 +152,6 @@ function UserProfile({
                 >
                     Позвонить
                 </button>
-
 
                 {loading ? (
                     <button className="user-profile-action" type="button" disabled>
@@ -151,15 +161,13 @@ function UserProfile({
                     <button
                         className={`user-profile-action ${isFriend ? "remove-btn" : "add-btn"}`}
                         type="button"
-                        disabled={actionLoading} // Блокируем кнопку на время запроса
-                        onClick={handleFriendAction} // Исправленный вызов!
+                        disabled={actionLoading}
+                        onClick={handleFriendAction}
                     >
                         {actionLoading ? "Обработка..." : (isFriend ? "Удалить из друзей" : "Добавить в друзья")}
                     </button>
                 )}
-
             </div>
-
         </aside>
         {showAvatar && avatarHistory.length > 0 && (
             <AvatarGallery avatars={avatarHistory} onClose={() => setShowAvatar(false)} />
