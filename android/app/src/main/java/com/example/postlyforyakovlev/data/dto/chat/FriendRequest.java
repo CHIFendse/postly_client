@@ -9,13 +9,38 @@ public class FriendRequest {
     @SerializedName("created_at")
     private Long createdAt;
 
-    private Long id;
+    private String id;
 
     @SerializedName("receiver_id")
-    private Long receiverId;
+    private String receiverId;
 
     @SerializedName("sender_id")
-    private Long senderId;
+    private String senderId;
 
     private String username;
+
+
+    public String getAvatarUrl() {
+        return avatarUrl;
+    }
+
+    public Long getCreatedAt() {
+        return createdAt;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getReceiverId() {
+        return receiverId;
+    }
+
+    public String getSenderId() {
+        return senderId;
+    }
+
+    public String getUsername() {
+        return username;
+    }
 }

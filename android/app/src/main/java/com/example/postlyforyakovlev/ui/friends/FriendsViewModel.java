@@ -1,0 +1,81 @@
+package com.example.postlyforyakovlev.ui.friends;
+
+import android.app.Application;
+import android.content.Context;
+
+import androidx.lifecycle.AndroidViewModel;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+
+import com.example.postlyforyakovlev.data.dto.chat.Friend;
+import com.example.postlyforyakovlev.data.dto.chat.FriendRequest;
+import com.example.postlyforyakovlev.data.dto.init.InitClientResponse;
+import com.example.postlyforyakovlev.data.network.ApiCallback;
+import com.example.postlyforyakovlev.data.network.ApiClient;
+import com.example.postlyforyakovlev.data.repository.FriendRepository;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class FriendsViewModel extends AndroidViewModel {
+    private final FriendRepository friendRepository;
+    private final MutableLiveData<List<FriendsRow>> rows = new MutableLiveData<>();
+    private final MutableLiveData<String> error = new MutableLiveData<>();
+
+    public FriendsViewModel(Application app){
+        super(app);
+        friendRepository = new FriendRepository(app);
+        loadFriends();
+    }
+
+    public void loadFriends(){
+        friendRepository.load(new ApiCallback<InitClientResponse>() {
+            @Override
+            public void onSuccess(InitClientResponse result) {
+                rows.postValue(buildRows(result));
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                error.postValue(errorMessage);
+            }
+        });
+    }
+
+    private List<FriendsRow> buildRows(InitClientResponse r) {
+        List<FriendsRow> rows = new ArrayList<>();
+
+        List<FriendRequest> incoming = r.getFriendRequests();
+        if (!incoming.isEmpty()) {
+            rows.add(new FriendsRow(FriendsRow.HEADER, "h_in", "Заявки в друзья (" + incoming.size() + ")"));
+            for (FriendRequest q : incoming) {
+                rows.add(new FriendsRow(FriendsRow.REQUEST_IN, q.getId(), q.getUsername()));
+            }
+        }
+
+        List<FriendRequest> outgoing = r.getSentRequests();
+        if (!outgoing.isEmpty()) {
+            rows.add(new FriendsRow(FriendsRow.HEADER, "h_out", "Отправленные заявки (" + outgoing.size() + ")"));
+            for (FriendRequest q : outgoing) {
+                rows.add(new FriendsRow(FriendsRow.REQUEST_OUT, q.getId(), q.getUsername()));
+            }
+        }
+
+        List<Friend> friends = r.getFriends();
+        if (!friends.isEmpty()) {
+            rows.add(new FriendsRow(FriendsRow.HEADER, "h_friends", "Друзья (" + friends.size() + ")"));
+            for (Friend f : friends) {
+                rows.add(new FriendsRow(FriendsRow.FRIEND, f.getId(), f.getUsername()));
+            }
+        }
+        return rows;
+    }
+
+    public LiveData<List<FriendsRow>> getRows(){
+        return rows;
+    }
+
+    public LiveData<String> getError(){
+        return error;
+    }
+}

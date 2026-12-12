@@ -1,0 +1,71 @@
+package com.example.postlyforyakovlev.data.repository;
+
+import static com.example.postlyforyakovlev.config.ApiConfig.extractErrorMessage;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+
+import com.example.postlyforyakovlev.config.ApiConfig;
+import com.example.postlyforyakovlev.data.dto.chat.Friend;
+import com.example.postlyforyakovlev.data.dto.init.InitClientResponse;
+import com.example.postlyforyakovlev.data.network.ApiCallback;
+import com.example.postlyforyakovlev.data.network.ApiClient;
+import com.google.gson.Gson;
+import com.google.gson.JsonSyntaxException;
+
+import java.io.IOException;
+import java.util.List;
+
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
+public class FriendRepository {
+    private final OkHttpClient client;
+    private final Gson gson = new Gson();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    public FriendRepository(Context context) {
+        this.client = ApiClient.get(context);
+    }
+
+    public void load(ApiCallback<InitClientResponse> callback) {
+        Request request = new Request.Builder()
+                .url(ApiConfig.BASE_URL + "/init_client")
+                .get()
+                .build();
+
+        client.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                callback.onError("Нет соединения с сервером");
+            }
+
+            @Override
+            public void onResponse(@NonNull Call call, @NonNull Response response) {
+                try (Response res = response) {
+                    String body = res.body() != null ? res.body().string() : "";
+                    if (!res.isSuccessful()) {
+                        callback.onError(extractErrorMessage(body, res.code(), gson));
+                        return;
+                    }
+                    InitClientResponse parsed = gson.fromJson(body, InitClientResponse.class);
+                    if (parsed == null) {
+                        callback.onError("Пустой ответ сервера");
+                        return;
+                    }
+                    callback.onSuccess(parsed);
+                } catch (IOException e) {
+                    callback.onError("Ошибка чтения ответа");
+                } catch (JsonSyntaxException e) {
+                    callback.onError("Не удалось прочитать ответ сервера");
+                }
+            }
+        });
+    }
+}

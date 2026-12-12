@@ -7,4 +7,16 @@ public class Friend {
     private String avatarUrl;
     private String id;
     private String username;
+
+    public String getAvatarUrl() {
+        return avatarUrl;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getUsername() {
+        return username;
+    }
 }
