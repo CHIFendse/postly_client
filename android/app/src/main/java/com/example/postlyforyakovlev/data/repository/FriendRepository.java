@@ -129,4 +129,11 @@ public class FriendRepository {
         o.addProperty("friend_id", friendId);
         post("/deleteFriend", o, cb);
     }
+
+    public void createChat(String myUsername, String targetUsername, ApiCallback<Void> cb){
+        JsonObject o = new JsonObject();
+        o.addProperty("username", myUsername);
+        o.addProperty("target_username", targetUsername);
+        post("/createChat", o, cb);
+    }
 }

@@ -15,6 +15,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.postlyforyakovlev.R;
+import com.example.postlyforyakovlev.data.events.ChatTarget;
+import com.example.postlyforyakovlev.ui.chat.ChatFragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 
@@ -46,7 +48,7 @@ public class FriendsFragment extends Fragment {
             @Override public void onDecline(String id) { vm.decline(id); }
             @Override public void onCancel(String id)  { vm.cancel(id); }
             @Override public void onFriendClick(FriendsRow row) {
-
+                vm.openChat(row);
             }
             @Override
             public void onFriendLongClick(FriendsRow row) {
@@ -68,6 +70,15 @@ public class FriendsFragment extends Fragment {
         });
         vm.getInfo().observe(getViewLifecycleOwner(), msg -> {
             if (msg != null) Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
+        });
+        vm.getOpenChat().observe(getViewLifecycleOwner(), event -> {
+            ChatTarget target = event.getContentIfNotHandled();
+            if (target == null) return;
+
+            requireActivity().getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.fragment_container, ChatFragment.newInstance(target.chatId, target.name))
+                    .addToBackStack(null)
+                    .commit();
         });
     }
 
