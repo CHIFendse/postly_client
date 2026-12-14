@@ -23,6 +23,7 @@ public class FriendsAdapter extends ListAdapter<FriendsRow, RecyclerView.ViewHol
         void onDecline(String requestId);
         void onCancel(String requestId);
         void onFriendClick(FriendsRow row);
+        void onFriendLongClick(FriendsRow row);
     }
 
     private final Listener listener;
@@ -92,6 +93,10 @@ public class FriendsAdapter extends ListAdapter<FriendsRow, RecyclerView.ViewHol
         void bind(FriendsRow row, Listener l) {
             name.setText(row.title);
             itemView.setOnClickListener(x -> l.onFriendClick(row));
+            itemView.setOnLongClickListener(x -> {
+                l.onFriendLongClick(row);
+                return true;
+            });
         }
     }
 

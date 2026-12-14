@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -14,6 +15,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.postlyforyakovlev.R;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 
 public class FriendsFragment extends Fragment {
@@ -29,20 +31,43 @@ public class FriendsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        FriendsViewModel vm = new ViewModelProvider(this).get(FriendsViewModel.class);
+        EditText input = view.findViewById(R.id.friendUsernameInput);
+        view.findViewById(R.id.addFriendButton).setOnClickListener(v -> {
+            String name = input.getText().toString().trim();
+            if (name.isEmpty()) return;
+            vm.sendRequest(name);
+            input.setText("");
+        });
+
         RecyclerView recyclerView = view.findViewById(R.id.friendRecycler);
         FriendsAdapter adapter = new FriendsAdapter(new FriendsAdapter.Listener() {
-            @Override public void onAccept(String id)  { toast("принять " + id); }
-            @Override public void onDecline(String id) { toast("отклонить " + id); }
-            @Override public void onCancel(String id)  { toast("отменить " + id); }
-            @Override public void onFriendClick(FriendsRow row) { toast(row.title); }
+            @Override public void onAccept(String id)  { vm.accept((id)); }
+            @Override public void onDecline(String id) { vm.decline(id); }
+            @Override public void onCancel(String id)  { vm.cancel(id); }
+            @Override public void onFriendClick(FriendsRow row) {
+
+            }
+            @Override
+            public void onFriendLongClick(FriendsRow row) {
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("Удалить из друзей")
+                        .setMessage(row.title)
+                        .setPositiveButton("Удалить", (d, w) -> vm.delete(row.id))
+                        .setNegativeButton("Отмена", null)
+                        .show();
+            }
         });
+
         recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         recyclerView.setAdapter(adapter);
 
-        FriendsViewModel vm = new ViewModelProvider(this).get(FriendsViewModel.class);
         vm.getRows().observe(getViewLifecycleOwner(), adapter::submitList);
         vm.getError().observe(getViewLifecycleOwner(), msg -> {
             if (msg != null) Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
+        });
+        vm.getInfo().observe(getViewLifecycleOwner(), msg -> {
+            if (msg != null) Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
         });
     }
 

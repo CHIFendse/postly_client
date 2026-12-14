@@ -22,6 +22,8 @@ public class FriendsViewModel extends AndroidViewModel {
     private final MutableLiveData<List<FriendsRow>> rows = new MutableLiveData<>();
     private final MutableLiveData<String> error = new MutableLiveData<>();
 
+    private final MutableLiveData<String> info = new MutableLiveData<>();
+
     public FriendsViewModel(Application app){
         super(app);
         friendRepository = new FriendRepository(app);
@@ -71,11 +73,50 @@ public class FriendsViewModel extends AndroidViewModel {
         return rows;
     }
 
+    private ApiCallback<Void> afterAction(String successMessage){
+        return new ApiCallback<Void>() {
+            @Override
+            public void onSuccess(Void result) {
+                if (successMessage != null) info.postValue(successMessage);
+                loadFriends();
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                error.postValue(errorMessage);
+            }
+        };
+    }
+
+    public void sendRequest(String username){
+        friendRepository.sendRequest(username,afterAction("Заявка отправлена"));
+    }
+
+    public void accept(String requestId){
+        friendRepository.acceptRequest(requestId, afterAction(null));
+    }
+
+    public void decline(String requestId){
+        friendRepository.declineRequest(requestId, afterAction(null));
+    }
+
+    public void cancel(String requestId){
+        friendRepository.cancelRequest(requestId, afterAction(null));
+    }
+
+    public void delete(String friendName){
+        friendRepository.deleteFriend(friendName, afterAction("Друг удален"));
+    }
+
     public LiveData<List<FriendsRow>> getRows(){
         return rows;
     }
 
     public LiveData<String> getError(){
         return error;
+    }
+
+    public LiveData<String> getInfo(){
+        return info;
     }
 }

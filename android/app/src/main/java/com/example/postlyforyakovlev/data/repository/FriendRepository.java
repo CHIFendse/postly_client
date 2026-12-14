@@ -14,6 +14,7 @@ import com.example.postlyforyakovlev.data.dto.init.InitClientResponse;
 import com.example.postlyforyakovlev.data.network.ApiCallback;
 import com.example.postlyforyakovlev.data.network.ApiClient;
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 
 import java.io.IOException;
@@ -23,6 +24,7 @@ import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
+import okhttp3.RequestBody;
 import okhttp3.Response;
 
 public class FriendRepository {
@@ -67,5 +69,64 @@ public class FriendRepository {
                 }
             }
         });
+    }
+
+    private void post(String path, JsonObject body, ApiCallback<Void> callback){
+        RequestBody requestBody = RequestBody.create(body.toString(), ApiConfig.JSON_MEDIA_TYPE);
+        Request request = new Request.Builder()
+                .url(ApiConfig.BASE_URL + path)
+                .post(requestBody)
+                .build();
+
+        client.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                callback.onError("Нет соединения с сервером");
+            }
+
+            @Override
+            public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                try (Response res = response) {
+                    String text = res.body() != null ? res.body().string() : "";
+                    if (!res.isSuccessful()){
+                        callback.onError(extractErrorMessage(text, res.code(), gson));
+                        return;
+                    }
+                    callback.onSuccess(null);
+                } catch (IOException e){
+                    callback.onError("Ошибка чтения ответа");
+                }
+            }
+        });
+    }
+
+    public void sendRequest(String username, ApiCallback<Void> cb) {
+        JsonObject o = new JsonObject();
+        o.addProperty("target_username", username);
+        post("/sendFriendRequest", o, cb);
+    }
+
+    public void acceptRequest(String requestId, ApiCallback<Void> cb) {
+        JsonObject o = new JsonObject();
+        o.addProperty("request_id", requestId);
+        post("/acceptFriendRequest", o, cb);
+    }
+
+    public void declineRequest(String requestId, ApiCallback<Void> cb) {
+        JsonObject o = new JsonObject();
+        o.addProperty("request_id", requestId);
+        post("/declineFriendRequest", o, cb);
+    }
+
+    public void cancelRequest(String requestId, ApiCallback<Void> cb) {
+        JsonObject o = new JsonObject();
+        o.addProperty("request_id", requestId);
+        post("/cancelFriendRequest", o, cb);
+    }
+
+    public void deleteFriend(String friendId, ApiCallback<Void> cb) {
+        JsonObject o = new JsonObject();
+        o.addProperty("friend_id", friendId);
+        post("/deleteFriend", o, cb);
     }
 }
