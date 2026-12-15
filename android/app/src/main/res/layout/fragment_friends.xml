@@ -37,7 +37,7 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:title="Чаты" />
+            app:title="Друзья" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/friendRecycler"

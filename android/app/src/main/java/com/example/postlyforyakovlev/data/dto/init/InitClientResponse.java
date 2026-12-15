@@ -15,7 +15,7 @@ public class InitClientResponse {
     @SerializedName("friend_requests")
     private List<FriendRequest> friendRequests;
     private List<ChatItem> chats;
-//    private List<Group> groups;
+    private List<ChatItem> groups;
     @SerializedName("sent_requests")
     private List<FriendRequest> sentRequests;
 
@@ -39,5 +39,9 @@ public class InitClientResponse {
 
     public List<FriendRequest> getSentRequests() {
         return sentRequests==null ? new ArrayList<>() : sentRequests;
+    }
+
+    public List<ChatItem> getGroups(){
+        return groups==null ? new ArrayList<>() : groups;
     }
 }

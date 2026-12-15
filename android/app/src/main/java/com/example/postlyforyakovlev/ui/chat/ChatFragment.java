@@ -25,16 +25,21 @@ import com.example.postlyforyakovlev.data.network.ChatSocket;
 public class ChatFragment extends Fragment {
     private static final String ARG_CHAT_ID = "chat_id";
     private static final String ARG_CHAT_NAME = "chat_name";
+    private static final String ARG_IS_GROUP = "is_group";
 
     private ChatSocket chatSocket = ChatSocket.get();
 
     private boolean forceScroll = false;
 
-    public static ChatFragment newInstance(String chatId, String chatName) {
+    public static ChatFragment newInstance(String chatId, String chatName){
+        return newInstance(chatId, chatName, false);
+    }
+    public static ChatFragment newInstance(String chatId, String chatName, boolean isGroup) {
         ChatFragment f = new ChatFragment();
         Bundle args = new Bundle();
         args.putString(ARG_CHAT_ID, chatId);
         args.putString(ARG_CHAT_NAME, chatName);
+        args.putBoolean(ARG_IS_GROUP, isGroup);
         f.setArguments(args);
         return f;
     }
@@ -51,6 +56,8 @@ public class ChatFragment extends Fragment {
 
         super.onViewCreated(view, savedInstanceState);
 
+        boolean isGroup = requireArguments().getBoolean(ARG_IS_GROUP, false);
+
         String chatId = requireArguments().getString(ARG_CHAT_ID);
         String chatName = requireArguments().getString(ARG_CHAT_NAME);
 
@@ -64,7 +71,7 @@ public class ChatFragment extends Fragment {
         String myName = new SessionManager(requireContext()).getUsername();
 
         String myId = new SessionManager(requireContext()).getUserId();
-        MessageAdapter adapter = new MessageAdapter(myId);
+        MessageAdapter adapter = new MessageAdapter(myId, isGroup);
 
         LinearLayoutManager lm = new LinearLayoutManager(requireContext());
         lm.setReverseLayout(true);

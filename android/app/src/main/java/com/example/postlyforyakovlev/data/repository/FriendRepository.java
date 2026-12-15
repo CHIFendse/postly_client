@@ -9,11 +9,11 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 
 import com.example.postlyforyakovlev.config.ApiConfig;
-import com.example.postlyforyakovlev.data.dto.chat.Friend;
 import com.example.postlyforyakovlev.data.dto.init.InitClientResponse;
 import com.example.postlyforyakovlev.data.network.ApiCallback;
 import com.example.postlyforyakovlev.data.network.ApiClient;
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 
@@ -135,5 +135,18 @@ public class FriendRepository {
         o.addProperty("username", myUsername);
         o.addProperty("target_username", targetUsername);
         post("/createChat", o, cb);
+    }
+
+    public void createGroup(String name, List<String> members, ApiCallback<Void> cb){
+        JsonObject o = new JsonObject();
+        o.addProperty("name", name);
+
+        JsonArray arr = new JsonArray();
+        for (String m : members) arr.add(m);
+        o.add("members", arr);
+
+        o.addProperty("is_private", false);
+        o.addProperty("avatar_color", "#4A90E2");
+        post("/createGroup", o, cb);
     }
 }

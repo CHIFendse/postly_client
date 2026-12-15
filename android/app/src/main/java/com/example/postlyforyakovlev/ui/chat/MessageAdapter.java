@@ -24,10 +24,12 @@ public class MessageAdapter extends ListAdapter<MessageItem, MessageAdapter.Mess
 
     private final String myUserId;
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.getDefault());
+    private final boolean showSenderName;
 
-    public MessageAdapter(String myUserId) {
+    public MessageAdapter(String myUserId, boolean showSenderName) {
         super(DIFF_CALLBACK);
         this.myUserId = myUserId;
+        this.showSenderName = showSenderName;
     }
 
     private static final DiffUtil.ItemCallback<MessageItem> DIFF_CALLBACK =
@@ -68,17 +70,25 @@ public class MessageAdapter extends ListAdapter<MessageItem, MessageAdapter.Mess
             text = "📎 " + name;
         }
         holder.text.setText(text);
+
         holder.time.setText(timeFormat.format(new Date(m.getCreatedAt())));
+        if (holder.sender != null) {
+            boolean show = showSenderName && !Objects.equals(m.getSenderId(), myUserId);
+            holder.sender.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show) holder.sender.setText(m.getUsername());
+        }
     }
 
     static class MessageViewHolder extends RecyclerView.ViewHolder {
         final TextView text;
         final TextView time;
+        final TextView sender;
 
         MessageViewHolder(@NonNull View itemView) {
             super(itemView);
             text = itemView.findViewById(R.id.messageText);
             time = itemView.findViewById(R.id.messageTime);
+            sender = itemView.findViewById(R.id.messageSender);
         }
     }
 }
