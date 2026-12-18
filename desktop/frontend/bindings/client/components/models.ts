@@ -162,6 +162,92 @@ export class InitData {
     }
 }
 
+export class NotificationSnapshot {
+    "revision": number;
+    "toasts": NotificationToast[];
+
+    /** Creates a new NotificationSnapshot instance. */
+    constructor($$source: Partial<NotificationSnapshot> = {}) {
+        if (!("revision" in $$source)) {
+            this["revision"] = 0;
+        }
+        if (!("toasts" in $$source)) {
+            this["toasts"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new NotificationSnapshot instance from a string or object.
+     */
+    static createFrom($$source: any = {}): NotificationSnapshot {
+        const $$createField1_0 = $$createType11;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("toasts" in $$parsedSource) {
+            $$parsedSource["toasts"] = $$createField1_0($$parsedSource["toasts"]);
+        }
+        return new NotificationSnapshot($$parsedSource as Partial<NotificationSnapshot>);
+    }
+}
+
+export class NotificationToast {
+    "id": string;
+    "title": string;
+    "body": string;
+    "kind": string;
+    "chat_id": string;
+    "sender_id": string;
+    "sender_name": string;
+    "avatar_placeholder": string;
+    "avatar_source": string;
+    "sound": boolean;
+
+    /** Creates a new NotificationToast instance. */
+    constructor($$source: Partial<NotificationToast> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("body" in $$source)) {
+            this["body"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("chat_id" in $$source)) {
+            this["chat_id"] = "";
+        }
+        if (!("sender_id" in $$source)) {
+            this["sender_id"] = "";
+        }
+        if (!("sender_name" in $$source)) {
+            this["sender_name"] = "";
+        }
+        if (!("avatar_placeholder" in $$source)) {
+            this["avatar_placeholder"] = "";
+        }
+        if (!("avatar_source" in $$source)) {
+            this["avatar_source"] = "";
+        }
+        if (!("sound" in $$source)) {
+            this["sound"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new NotificationToast instance from a string or object.
+     */
+    static createFrom($$source: any = {}): NotificationToast {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new NotificationToast($$parsedSource as Partial<NotificationToast>);
+    }
+}
+
 export class ReqOut {
     "id": string;
     "receiver_id": string;
@@ -297,3 +383,5 @@ const $$createType6 = ChatItem.createFrom;
 const $$createType7 = $Create.Array($$createType6);
 const $$createType8 = Groups.createFrom;
 const $$createType9 = $Create.Array($$createType8);
+const $$createType10 = NotificationToast.createFrom;
+const $$createType11 = $Create.Array($$createType10);

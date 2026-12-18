@@ -15,7 +15,6 @@ import {
     CreateGroup,
 } from '@bindings/client/components/chatsmenu';
 import { useInitData } from '../context/InitDataContext';
-import { markSelfAction } from '../utils/notifier';
 import { applyNewMessageToCache } from './messagesCache';
 
 function ChatsMenu({
@@ -200,7 +199,6 @@ function ChatsMenu({
     // ── Друзья ──
     const acceptFriendRequest = async (reqId) => {
         try {
-            markSelfAction('friend_accepted'); // событие FRIEND_ACCEPTED придёт и нам, но мы о нём знаем
             await AcceptFriendRequest(String(reqId), token);
             setReqs(prev => prev.filter(r => r.id !== reqId));
             reload(); // появился друг (и, возможно, чат)

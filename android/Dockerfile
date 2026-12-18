@@ -4,7 +4,7 @@ RUN android sdk install build-tools/36.0.0
 
 WORKDIR /workdir
 COPY --chown=nonroot:nonroot . .
-RUN sed -i 's/\r$//' gradlew && sh gradlew --no-daemon :app:assembleDebug
+RUN sed -i 's/\r$//' gradlew && sh gradlew --no-daemon assembleDebug
 
 FROM scratch AS apk
 COPY --from=build /workdir/app/build/outputs/apk/debug/app-debug.apk /postly-debug.apk

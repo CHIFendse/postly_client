@@ -2,6 +2,8 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter as Router, Routes, Route } from 'react-router-dom';
 import './style.css';
 import App from './app'; 
+import NotificationToasts from './components/NotificationToasts';
+import { ThemeProvider } from './context/ThemeContext';
 import { GetCurrentVersion } from '@bindings/client/components/currentversion';
 
 const lastVersion = "0.1.6";
@@ -56,5 +58,11 @@ async function initApp() {
     );
 }
 
-// Запускаем инициализацию
-initApp();
+if (new URLSearchParams(location.search).get('notifications') === '1') {
+    document.documentElement.classList.add('notification-window');
+    createRoot(document.getElementById('root')).render(
+        <ThemeProvider><NotificationToasts /></ThemeProvider>
+    );
+} else {
+    initApp();
+}

@@ -35,6 +35,9 @@ type MessageDTO struct {
 	FileURL     string `json:"file_url"`
 	FileName    string `json:"file_name"`
 	FileSize    string `json:"file_size"`
+	RequestID	string `json:"request_id"`
+	FriendID 	string `json:"friend_id"`
+	ActorID		string `json:"actor_id"`
 	SDP         string `json:"sdp,omitempty"`
 	UserIDs     string `json:"user_ids,omitempty"`
 	Kind        string `json:"kind,omitempty"`

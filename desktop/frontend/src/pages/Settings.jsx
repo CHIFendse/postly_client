@@ -5,7 +5,7 @@ import Avatar from '../components/Avatar';
 import AvatarGallery from '../components/AvatarGallery';
 import AvatarCropModal from '../components/AvatarCropModal';
 import { getAvatarUrl, loadAvatarObjectUrl, uploadAvatar, deleteAvatar, clearAvatarCache, getAvatars } from '../utils/avatarApi';
-import { getNotifSettings, saveNotifSettings, notificationsAvailable, showNotification } from '../utils/notifier';
+import { getNotifSettings, saveNotifSettings, showNotification, clearNotifications } from '../utils/notifier';
 
 /* ── Секции настроек (для будущих пунктов добавить сюда) ── */
 const NAV_ITEMS = [
@@ -79,19 +79,21 @@ function AppearanceSection() {
 
 /* ── Уведомления ── */
 const NOTIF_ROWS = [
-  { key: 'enabled', title: 'Уведомления', desc: 'Общий выключатель всех системных уведомлений' },
+  { key: 'enabled', title: 'Уведомления', desc: 'Общий выключатель всех уведомлений' },
   { key: 'messages', title: 'Новые сообщения', desc: 'Уведомлять о сообщениях в чатах и группах' },
   { key: 'friends', title: 'Друзья', desc: 'Заявки в друзья и принятые заявки' },
   { key: 'preview', title: 'Показывать текст сообщения', desc: 'Если выключено, будет написано «Новое сообщение»' },
-  { key: 'onlyWhenUnfocused', title: 'Только когда окно не активно', desc: 'В открытом окне вместо уведомления показывается счётчик' },
+  { key: 'sound', title: 'Звук уведомлений', desc: 'Проигрывать короткий сигнал при получении уведомления' },
 ];
 
 function NotificationsSection() {
   const [settings, setSettings] = useState(getNotifSettings);
   const [testSent, setTestSent] = useState(false);
-  const available = notificationsAvailable();
-
-  const toggle = key => setSettings(saveNotifSettings({ [key]: !settings[key] }));
+  const toggle = key => {
+    const next = saveNotifSettings({ [key]: !settings[key] });
+    setSettings(next);
+    if (!next.enabled) clearNotifications().catch(console.error);
+  };
 
   const sendTest = async () => {
     const ok = await showNotification({
@@ -107,12 +109,6 @@ function NotificationsSection() {
     <div className="settings-section">
       <div className="settings-section-title">Уведомления</div>
       <p className="settings-section-desc">Настройки хранятся на этом устройстве</p>
-
-      {!available && (
-        <p className="settings-note">
-          Системные уведомления в этой сборке недоступны. Счётчики непрочитанных работают.
-        </p>
-      )}
 
       <div className="settings-toggle-list">
         {NOTIF_ROWS.map(row => {
@@ -135,11 +131,9 @@ function NotificationsSection() {
         })}
       </div>
 
-      {available && (
-        <button className="settings-test-btn" onClick={sendTest} disabled={!settings.enabled}>
-          {testSent ? 'Отправлено ✓' : 'Проверить уведомление'}
-        </button>
-      )}
+      <button className="settings-test-btn" onClick={sendTest} disabled={!settings.enabled}>
+        {testSent ? 'Отправлено ✓' : 'Проверить тост'}
+      </button>
     </div>
   );
 }

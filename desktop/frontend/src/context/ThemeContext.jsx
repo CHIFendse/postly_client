@@ -250,6 +250,14 @@ export function ThemeProvider({ children }) {
     applyTheme(themeId);
   }, []);
 
+  useEffect(() => {
+    const onThemeChange = event => {
+      if (event.key === 'postly_theme') setThemeId(event.newValue || 'orange');
+    };
+    window.addEventListener('storage', onThemeChange);
+    return () => window.removeEventListener('storage', onThemeChange);
+  }, []);
+
   const setTheme = (id) => {
     setThemeId(id);
     localStorage.setItem('postly_theme', id);

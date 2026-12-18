@@ -1,18 +1,5 @@
-/*
- * Системные уведомления (тосты ОС) + настройки уведомлений.
- *
- * Go-сервис Notifier пишется отдельно (см. контракт в задании). Фронтенд не зависит
- * от его наличия на этапе сборки: import.meta.glob вернёт пустой объект, если
- * сгенерированного файла bindings/client/components/notifier.ts ещё нет. Тогда
- * системные уведомления просто не показываются, а счётчики и значок в заголовке
- * работают как обычно. Как только Go-сервис появится и привязки будут
- * сгенерированы, уведомления заработают без изменений во фронтенде.
- */
-
-const bindingModules = import.meta.glob('../../bindings/client/components/notifier.ts', { eager: true });
-const api = Object.values(bindingModules)[0] || null;
-
-export const notificationsAvailable = () => api !== null;
+import { Show, Clear, DismissChat } from '@bindings/client/components/notifier';
+import { getAvatarUrl, loadAvatarObjectUrl } from './avatarApi';
 
 /* ── Настройки (хранятся на устройстве) ── */
 const SETTINGS_KEY = 'notif_settings_v1';
@@ -22,7 +9,7 @@ export const DEFAULT_NOTIF_SETTINGS = {
     messages: true,           // новые сообщения
     friends: true,            // заявки в друзья и принятие заявки
     preview: true,            // показывать текст сообщения
-    onlyWhenUnfocused: true,  // показывать системное уведомление, только когда окно не в фокусе
+    sound: true,              // звуковое уведомление
 };
 
 export function getNotifSettings() {
@@ -41,36 +28,84 @@ export function saveNotifSettings(patch) {
 }
 
 /* ── Показ уведомления ── */
-export async function ensureNotificationPermission() {
-    if (!api) return false;
+const AVATAR_TIMEOUT_MS = 1500;
+const preparations = new Set();
+let messageOrder = Promise.resolve();
+let nativeOrder = Promise.resolve();
+
+function nativeCall(operation) {
+    const result = nativeOrder.then(operation);
+    nativeOrder = result.catch(() => {});
+    return result;
+}
+
+async function loadNotificationAvatar(userId, signal) {
+    const url = await loadAvatarObjectUrl(getAvatarUrl(userId), signal);
+    if (!url) return '';
     try {
-        if (await api.Authorized()) return true;
-        return Boolean(await api.RequestAuthorization());
-    } catch (_) {
-        return false;
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 144;
+        const size = Math.min(image.naturalWidth, image.naturalHeight);
+        canvas.getContext('2d').drawImage(image,
+            (image.naturalWidth - size) / 2, (image.naturalHeight - size) / 2, size, size,
+            0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/webp', 0.94);
+    } finally {
+        URL.revokeObjectURL(url);
     }
 }
 
-export async function showNotification({ id, title, body = '', kind = '', chatId = '' }) {
-    if (!api) return false;
-    try {
-        await api.Show(String(id), title, body, kind, chatId ? String(chatId) : '');
-        return true;
-    } catch (e) {
+function prepareAvatar(notification, controller) {
+    const fallback = notification.avatar_placeholder || '';
+    if (!notification.sender_id) return Promise.resolve(fallback);
+    let timer;
+    const timeout = new Promise(resolve => {
+        controller.signal.addEventListener('abort', () => resolve(fallback), { once: true });
+        timer = setTimeout(() => controller.abort(), AVATAR_TIMEOUT_MS);
+    });
+    const photo = loadNotificationAvatar(notification.sender_id, controller.signal)
+        .then(src => src || fallback, () => fallback);
+    return Promise.race([photo, timeout]).finally(() => clearTimeout(timer));
+}
+
+function cancelPreparations(matches) {
+    for (const task of preparations) {
+        if (matches(task)) {
+            task.cancelled = true;
+            task.controller.abort();
+        }
+    }
+}
+
+export function showNotification(notification) {
+    const task = { chatId: notification.chat_id, controller: new AbortController(), cancelled: false };
+    preparations.add(task);
+    const avatar = prepareAvatar(notification, task.controller);
+    const result = messageOrder.then(async () => {
+        const source = await avatar;
+        if (task.cancelled) return false;
+        return nativeCall(async () => {
+            if (task.cancelled) return false;
+            await Show({ ...notification, avatar_source: source, sound: getNotifSettings().sound });
+            return true;
+        });
+    }).catch(e => {
         console.warn('notification failed:', e);
         return false;
-    }
+    }).finally(() => preparations.delete(task));
+    messageOrder = result;
+    return result;
 }
 
-/* ── Свои действия, чтобы не уведомлять человека о том, что он сделал сам ──
-   Например, принявший заявку тоже получает событие FRIEND_ACCEPTED. */
-const selfActions = new Map();
-
-export function markSelfAction(kind) {
-    selfActions.set(kind, Date.now());
+export function clearNotifications() {
+    cancelPreparations(() => true);
+    return nativeCall(Clear);
 }
 
-export function wasSelfAction(kind, withinMs = 8000) {
-    const t = selfActions.get(kind);
-    return t !== undefined && Date.now() - t < withinMs;
+export function dismissChatNotifications(chatId) {
+    cancelPreparations(task => task.chatId === chatId);
+    return nativeCall(() => DismissChat(chatId));
 }

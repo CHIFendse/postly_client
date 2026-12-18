@@ -22,7 +22,7 @@ export function setCachedPlaceholder(userId, placeholder) {
     }
 }
 
-export async function loadAvatarObjectUrl(url) {
+export async function loadAvatarObjectUrl(url, signal) {
     if (!url) return null;
     const isCurrentAvatar = url.includes('/avatar?user_id=');
     if (!isCurrentAvatar && avatarCache.has(url)) {
@@ -32,6 +32,7 @@ export async function loadAvatarObjectUrl(url) {
     const token = localStorage.getItem('jwt_token');
     const request = fetch(`${API_BASE}${url}`, {
         cache: isCurrentAvatar ? 'no-store' : 'default',
+        signal,
         headers: { Authorization: `Bearer ${token}` }
     }).then(async response => {
         if (!response.ok) return null;

@@ -1,24 +1,23 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Events, Window } from '@wailsio/runtime';
 import { useInitData } from '../context/InitDataContext';
 import {
     getNotifSettings,
     showNotification,
-    ensureNotificationPermission,
-    wasSelfAction,
+    dismissChatNotifications,
 } from '../utils/notifier';
+import { getCachedPlaceholder } from '../utils/avatarApi';
 
 /*
  * Единое место, где события сервера превращаются в уведомления:
  *  - счётчики непрочитанных по чатам (бейдж в списке + число в заголовке окна);
- *  - системные уведомления ОС (если окно не в фокусе) через Go-сервис Notifier;
+ *  - тосты на рабочем столе через Go-сервис Notifier;
  *  - реакция на клик по уведомлению: открыть нужный чат / вкладку «Друзья».
  *
  * Подписка на 'server_message' одна и живёт всё время, пока открыт основной экран.
  */
 
 const PREVIEW_LIMIT = 120;
-const BURST_WINDOW_MS = 4000;
 const BASE_TITLE = 'Postly';
 
 const isFocused = () => document.hasFocus() && !document.hidden;
@@ -62,20 +61,38 @@ export default function useNotifications({ activeChatId, onOpenChat, onOpenFrien
     openChatRef.current = onOpenChat;
     openFriendsRef.current = onOpenFriends;
 
-    // Состояние «пачек» сообщений по чатам (см. notifyMessage)
-    const bursts = useRef(new Map());
+    const findChat = useCallback(chatId => {
+        const id = String(chatId);
+        const chat = chatsRef.current.find(c => String(c.id) === id);
+        if (chat) return { chat, isGroup: false };
+        const group = groupsRef.current.find(c => String(c.id) === id);
+        if (group) return { chat: group, isGroup: true };
+        return { chat: null, isGroup: false };
+    }, []);
 
-    // Разрешение на системные уведомления (на Windows выдаётся сразу)
-    useEffect(() => { ensureNotificationPermission(); }, []);
+    const openNotification = useCallback(({ kind, chatId }) => {
+        if (kind === 'message' && chatId) {
+            const { chat, isGroup } = findChat(chatId);
+            openChatRef.current?.(String(chatId), chat?.name || '', chat?.user_id || '', isGroup);
+        } else if (kind === 'friend_request' || kind === 'friend_accepted') {
+            openFriendsRef.current?.();
+        }
+    }, [findChat]);
 
     // Открытый чат при возвращении фокуса считается прочитанным
     useEffect(() => {
-        if (activeChatId && isFocused()) clearUnread(activeChatId);
+        if (activeChatId && isFocused()) {
+            clearUnread(activeChatId);
+            dismissChatNotifications(String(activeChatId)).catch(console.error);
+        }
     }, [activeChatId, clearUnread]);
 
     useEffect(() => {
         const onFocus = () => {
-            if (activeRef.current && isFocused()) clearUnread(activeRef.current);
+            if (activeRef.current && isFocused()) {
+                clearUnread(activeRef.current);
+                dismissChatNotifications(String(activeRef.current)).catch(console.error);
+            }
         };
         window.addEventListener('focus', onFocus);
         document.addEventListener('visibilitychange', onFocus);
@@ -95,59 +112,29 @@ export default function useNotifications({ activeChatId, onOpenChat, onOpenFrien
     }, []);
 
     useEffect(() => {
-        const findChat = chatId => {
-            const id = String(chatId);
-            const chat = chatsRef.current.find(c => String(c.id) === id);
-            if (chat) return { chat, isGroup: false };
-            const group = groupsRef.current.find(c => String(c.id) === id);
-            if (group) return { chat: group, isGroup: true };
-            return { chat: null, isGroup: false };
+        let mounted = true;
+        const notify = notification => {
+            if (!mounted) return;
+            const settings = getNotifSettings();
+            const kindEnabled = notification.kind === 'message' ? settings.messages : settings.friends;
+            if (!settings.enabled || !kindEnabled) return;
+            showNotification(notification);
         };
 
-        // Нужно ли показывать системное уведомление в текущем состоянии окна
-        const allowedNow = (settings, kindEnabled) => {
-            if (!settings.enabled || !kindEnabled) return false;
-            return settings.onlyWhenUnfocused ? !isFocused() : true;
-        };
-
-        // Первое сообщение чата показываем сразу, остальные в течение 4 секунд
-        // склеиваем в одно «Ещё N сообщений», чтобы не заспамить экран.
         const notifyMessage = (msg, chat, isGroup, settings) => {
             const chatId = String(msg.chat_id);
             const text = clip(describeMessage(msg));
             const sender = msg.username || chat?.name || 'Новое сообщение';
-            const title = isGroup ? (chat?.name || sender) : sender;
-            const bodyText = settings.preview ? text : 'Новое сообщение';
-            const body = isGroup && settings.preview ? `${sender}: ${bodyText}` : bodyText;
-
-            const show = (t, b) => showNotification({
-                id: `msg-${chatId}-${Date.now()}`,
-                title: t,
-                body: b,
+            notify({
+                id: `msg-${msg.id || msg.message_id}`,
+                title: isGroup && chat?.name ? `${sender} · ${chat.name}` : sender,
+                body: settings.preview ? text : 'Новое сообщение',
                 kind: 'message',
-                chatId,
+                chat_id: chatId,
+                sender_id: String(msg.sender_id),
+                sender_name: sender,
+                avatar_placeholder: getCachedPlaceholder(msg.sender_id) || '',
             });
-
-            const now = Date.now();
-            const st = bursts.current.get(chatId);
-
-            if (!st || now - st.shownAt > BURST_WINDOW_MS) {
-                bursts.current.set(chatId, { shownAt: now, extra: 0, timer: null });
-                show(title, body);
-                return;
-            }
-
-            st.extra += 1;
-            if (!st.timer) {
-                st.timer = setTimeout(() => {
-                    const cur = bursts.current.get(chatId);
-                    if (!cur) return;
-                    if (cur.extra > 0) show(title, `Ещё новых сообщений: ${cur.extra}`);
-                    cur.shownAt = Date.now();
-                    cur.extra = 0;
-                    cur.timer = null;
-                }, Math.max(0, BURST_WINDOW_MS - (now - st.shownAt)));
-            }
         };
 
         const unsubMessages = Events.On('server_message', async event => {
@@ -166,7 +153,7 @@ export default function useNotifications({ activeChatId, onOpenChat, onOpenFrien
                     if (!isActiveAndVisible) incrementUnread(chatId);
 
                     const settings = getNotifSettings();
-                    if (isActiveAndVisible || !allowedNow(settings, settings.messages)) return;
+                    if (isActiveAndVisible || !settings.enabled || !settings.messages) return;
 
                     const { chat, isGroup } = findChat(chatId);
                     notifyMessage(msg, chat, isGroup, settings);
@@ -176,14 +163,15 @@ export default function useNotifications({ activeChatId, onOpenChat, onOpenFrien
                 case 'FRIEND_REQUEST': {
                     // Одно событие — одно обновление заявок (ChatsMenu это событие не обрабатывает)
                     const list = await refreshFriendRequests();
-                    const settings = getNotifSettings();
-                    if (!allowedNow(settings, settings.friends)) return;
                     const req = (list || []).find(r => String(r.id) === String(msg.request_id));
-                    showNotification({
+                    notify({
                         id: `friend-req-${msg.request_id || Date.now()}`,
                         title: 'Новая заявка в друзья',
                         body: `${req?.username || 'Пользователь'} хочет добавить вас в друзья`,
                         kind: 'friend_request',
+                        sender_id: String(msg.sender_id),
+                        sender_name: req?.username || 'Пользователь',
+                        avatar_placeholder: req?.avatar_placeholder || getCachedPlaceholder(msg.sender_id) || '',
                     });
                     break;
                 }
@@ -191,16 +179,17 @@ export default function useNotifications({ activeChatId, onOpenChat, onOpenFrien
                 case 'FRIEND_ACCEPTED': {
                     // Событие приходит обеим сторонам; принявший заявку сам об этом знает
                     const fresh = await reload();
-                    if (wasSelfAction('friend_accepted')) return;
-                    const settings = getNotifSettings();
-                    if (!allowedNow(settings, settings.friends)) return;
+                    if (String(msg.actor_id) === String(localStorage.getItem('id'))) return;
                     const source = fresh?.friends || friendsRef.current;
                     const friend = source.find(f => String(f.id) === String(msg.friend_id));
-                    showNotification({
+                    notify({
                         id: `friend-acc-${msg.friend_id || Date.now()}`,
                         title: 'Заявка принята',
                         body: `${friend?.username || 'Пользователь'} теперь у вас в друзьях`,
                         kind: 'friend_accepted',
+                        sender_id: String(msg.friend_id),
+                        sender_name: friend?.username || 'Пользователь',
+                        avatar_placeholder: friend?.avatar_placeholder || getCachedPlaceholder(msg.friend_id) || '',
                     });
                     break;
                 }
@@ -213,19 +202,13 @@ export default function useNotifications({ activeChatId, onOpenChat, onOpenFrien
         // Клик по системному уведомлению (окно поднимает Go-сервис)
         const unsubClick = Events.On('notification_clicked', event => {
             const d = event.data || {};
-            if (d.kind === 'message' && d.chat_id) {
-                const { chat, isGroup } = findChat(d.chat_id);
-                openChatRef.current?.(String(d.chat_id), chat?.name || '', chat?.user_id || '', isGroup);
-            } else if (d.kind === 'friend_request' || d.kind === 'friend_accepted') {
-                openFriendsRef.current?.();
-            }
+            openNotification({ kind: d.kind, chatId: d.chat_id });
         });
 
         return () => {
+            mounted = false;
             unsubMessages();
             unsubClick();
-            bursts.current.forEach(st => st.timer && clearTimeout(st.timer));
-            bursts.current.clear();
         };
-    }, [incrementUnread, refreshFriendRequests, reload]);
+    }, [incrementUnread, refreshFriendRequests, reload, findChat, openNotification]);
 }

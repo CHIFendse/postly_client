@@ -13,6 +13,7 @@ import { getAvatarColor } from '../utils/avatarHelper';
 import { clearMessagesCache } from '../components/messagesCache';
 import { useInitData } from '../context/InitDataContext';
 import useNotifications from '../hooks/useNotifications';
+import { clearNotifications } from '../utils/notifier';
 
 const setCookie = (name, value, days = 365) => {
   const expires = new Date(Date.now() + days * 864e5).toUTCString();
@@ -199,7 +200,7 @@ function VoiceChat({ token, handleLogout, currentVersion }) {
 
   // Уведомления: счётчики непрочитанных, системные тосты, переход по клику на уведомление
   useNotifications({
-    activeChatId,
+    activeChatId: view === 'settings' ? null : activeChatId,
     onOpenChat: (id, name, userId, isGroup) => {
       setView(isGroup ? 'groups' : 'chats');
       handleChatSelection(id, name, userId);
@@ -228,6 +229,7 @@ function VoiceChat({ token, handleLogout, currentVersion }) {
     deleteCookie('lastActiveChatId');
     deleteCookie('lastChatName');
     try { await SetChatToken(''); } catch (_) {}
+    try { await clearNotifications(); } catch (_) {}
     clearMessagesCache();
     handleLogout();
   };
